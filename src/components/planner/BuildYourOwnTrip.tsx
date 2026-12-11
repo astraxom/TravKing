@@ -1,0 +1,1687 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  AlertCircle,
+  ArrowRight,
+  BadgeCheck,
+  BookmarkCheck,
+  Bus,
+  Check,
+  CloudSun,
+  Compass,
+  ExternalLink,
+  Hotel as HotelIcon,
+  Loader2,
+  MapPin,
+  Navigation,
+  Plus,
+  Printer,
+  Search,
+  Star,
+  TrainFront,
+  Trash2,
+  Utensils,
+} from 'lucide-react';
+import { DESTINATIONS } from '../../data/destinations';
+import { useTravking } from '../../context/TravkingContext';
+import {
+  CitySelectionPayload,
+  GoogleCityAutocompleteInput,
+} from '../common/GoogleCityAutocompleteInput';
+import {
+  fetchGoogleDestinationAttractions,
+  fetchGoogleDestinationHotels,
+  getGooglePlaceDetails,
+  matchCuratedDestination,
+  resolveCitySelectionToDestination,
+} from '../../services/googlePlacesApi';
+import {
+  CITY_RAIL_MAP,
+  LiveOsmHotel,
+  LiveRoadMetrics,
+  LiveWeatherDay,
+  fetchLiveOsmHotels,
+  fetchLiveRoadMetrics,
+  fetchLiveTrains,
+  fetchLiveWeather,
+  scaleSampleRoutesWithDistance,
+} from '../../services/liveTravelApis';
+import { travelService } from '../../services/travelService';
+import { Attraction, Hotel, ItineraryItem, TransportRoute } from '../../types/travel';
+import { LiveTrainDetailsPanel } from '../common/LiveTrainDetailsPanel';
+import {
+  calculateDistanceKm,
+  formatINR,
+  getDaysBetween,
+} from '../../utils/geoAndFormat';
+
+interface BuildYourOwnTripProps {
+  standalonePage?: boolean;
+  activeStep?: 1 | 2 | 3 | 4;
+}
+
+export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
+  activeStep = 1,
+}) => {
+  const navigate = useNavigate();
+  const {
+    plannerDraft,
+    updatePlannerDraft,
+    saveTripPlan,
+    openBookingCheckout,
+    showToast,
+  } = useTravking();
+
+  const step = activeStep;
+  const [validationMsg, setValidationMsg] = useState('');
+
+  // Step 1: Route & Live Transport (Google Places From/Destination + IRCTC)
+  const [loadingRoutes, setLoadingRoutes] = useState(false);
+  const [liveTrains, setLiveTrains] = useState<TransportRoute[]>([]);
+  const [isLiveRail, setIsLiveRail] = useState(false);
+  const [railProvider, setRailProvider] = useState<
+    'railradar' | 'irctc-dev' | 'loko' | null
+  >(null);
+  const [selectedTrainClassOverride, setSelectedTrainClassOverride] = useState<
+    Record<string, { travelClass: string; fareINR: number }>
+  >({});
+  const [roadMetrics, setRoadMetrics] = useState<LiveRoadMetrics | null>(null);
+
+  // Step 2: Attraction Price Filter + Google Places Attractions
+  const [priceFilter, setPriceFilter] = useState<'all' | 'free' | 'paid'>('all');
+  const [googleAttractions, setGoogleAttractions] = useState<Attraction[]>([]);
+  const [loadingGoogleAttractions, setLoadingGoogleAttractions] = useState(false);
+  const [attractionSearchQuery, setAttractionSearchQuery] = useState('');
+
+  // Step 3 & 4: Google Hotels, OSM hotels, Weather & Custom Stop Input
+  const [googleHotels, setGoogleHotels] = useState<Hotel[]>([]);
+  const [osmHotels, setOsmHotels] = useState<LiveOsmHotel[]>([]);
+  const [weatherDays, setWeatherDays] = useState<LiveWeatherDay[]>([]);
+  const [customStopDay, setCustomStopDay] = useState(1);
+  const [customStopSlot, setCustomStopSlot] =
+    useState<ItineraryItem['slot']>('Afternoon');
+  const [customStopTitle, setCustomStopTitle] = useState('');
+
+  const destination = useMemo(() => {
+    if (
+      plannerDraft.customDestination &&
+      plannerDraft.customDestination.id === plannerDraft.destinationId
+    ) {
+      return plannerDraft.customDestination;
+    }
+    return (
+      travelService.getDestinationBySlug(plannerDraft.destinationId) ||
+      DESTINATIONS[0]
+    );
+  }, [plannerDraft.destinationId, plannerDraft.customDestination]);
+
+  const [destinationInput, setDestinationInput] = useState(destination.name);
+
+  useEffect(() => {
+    setDestinationInput(destination.name);
+  }, [destination.name]);
+
+  const handleSelectFromCity = async (sel: CitySelectionPayload) => {
+    updatePlannerDraft({
+      fromCity: sel.cityName,
+      fromCoordinates: null,
+    });
+    if (sel.placeId) {
+      const details = await getGooglePlaceDetails(sel.placeId);
+      if (details) {
+        updatePlannerDraft({
+          fromCity: sel.cityName,
+          fromCoordinates: details.coordinates,
+        });
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (plannerDraft.fromCity.trim().length < 2 || destination.name.trim().length < 2) {
+      return;
+    }
+    let cancelled = false;
+    setLoadingRoutes(true);
+
+    const timer = window.setTimeout(() => {
+      Promise.all([
+        fetchLiveTrains(
+          plannerDraft.fromCity,
+          destination.id,
+          destination.name,
+          plannerDraft.startDate
+        ),
+        fetchLiveRoadMetrics(
+          plannerDraft.fromCity,
+          destination.coordinates,
+          plannerDraft.fromCoordinates
+        ),
+      ]).then(([railRes, roadRes]) => {
+        if (cancelled) return;
+        setLiveTrains(railRes.trains);
+        setIsLiveRail(railRes.isLive);
+        setRailProvider(railRes.provider || null);
+        setSelectedTrainClassOverride({});
+        setRoadMetrics(roadRes);
+        setLoadingRoutes(false);
+      });
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    plannerDraft.fromCity,
+    plannerDraft.fromCoordinates,
+    destination.id,
+    destination.name,
+    destination.coordinates,
+    plannerDraft.startDate,
+  ]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingGoogleAttractions(true);
+    Promise.all([
+      fetchLiveWeather(destination.coordinates),
+      fetchLiveOsmHotels(destination.coordinates),
+      fetchGoogleDestinationAttractions(destination.name, destination.id),
+      fetchGoogleDestinationHotels(destination.name, destination.id),
+    ]).then(([weather, hotels, gAttrs, gHotels]) => {
+      if (cancelled) return;
+      setWeatherDays(weather);
+      setOsmHotels(hotels);
+      setGoogleAttractions(gAttrs);
+      setGoogleHotels(gHotels);
+      setLoadingGoogleAttractions(false);
+
+      const builtInCount = travelService.getAttractionsByDestination(
+        destination.id
+      ).length;
+      if (builtInCount === 0 && gAttrs.length > 0) {
+        const defaultGIds = gAttrs.slice(0, 3).map((a) => a.id);
+        updatePlannerDraft({
+          selectedAttractionIds:
+            plannerDraft.selectedAttractionIds.length > 0
+              ? plannerDraft.selectedAttractionIds
+              : defaultGIds,
+          customAttractions: gAttrs,
+          customHotels: gHotels,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [destination.id, destination.name, destination.coordinates]);
+
+  const availableRoutes = useMemo(() => {
+    const sampleModeRoutes = travelService.searchTransportRoutes({
+      mode: plannerDraft.preferredTransportMode,
+      fromCity: plannerDraft.fromCity,
+      destinationId: destination.id,
+      destinationName: destination.name,
+    });
+
+    if (plannerDraft.preferredTransportMode === 'train') {
+      if (liveTrains.length === 0) {
+        return scaleSampleRoutesWithDistance(sampleModeRoutes, roadMetrics);
+      }
+      return liveTrains.map((t) =>
+        selectedTrainClassOverride[t.id]
+          ? { ...t, ...selectedTrainClassOverride[t.id] }
+          : t
+      );
+    }
+
+    return scaleSampleRoutesWithDistance(sampleModeRoutes, roadMetrics);
+  }, [
+    plannerDraft.preferredTransportMode,
+    plannerDraft.fromCity,
+    destination.id,
+    destination.name,
+    liveTrains,
+    selectedTrainClassOverride,
+    roadMetrics,
+  ]);
+
+  const selectedTransport = useMemo(
+    () =>
+      availableRoutes.find((r) => r.id === plannerDraft.selectedTransportId) ||
+      null,
+    [availableRoutes, plannerDraft.selectedTransportId]
+  );
+
+  useEffect(() => {
+    if (
+      availableRoutes.length > 0 &&
+      !availableRoutes.some((r) => r.id === plannerDraft.selectedTransportId)
+    ) {
+      updatePlannerDraft({ selectedTransportId: availableRoutes[0].id });
+    }
+  }, [availableRoutes, plannerDraft.selectedTransportId, updatePlannerDraft]);
+
+  const attractions = useMemo(() => {
+    const builtIn = travelService.getAttractionsByDestination(destination.id);
+    const merged: Attraction[] = [...builtIn];
+    const savedCustom = plannerDraft.customAttractions || [];
+    const seenNames = new Set(builtIn.map((a) => a.name.toLowerCase()));
+
+    [...googleAttractions, ...savedCustom].forEach((ga) => {
+      const normalized = ga.name.toLowerCase();
+      const dupById = merged.some((m) => m.id === ga.id);
+      const dupByName = seenNames.has(normalized);
+      if (!dupById && !dupByName && ga.destinationId === destination.id) {
+        seenNames.add(normalized);
+        merged.push(ga);
+      }
+    });
+    return merged;
+  }, [destination.id, googleAttractions, plannerDraft.customAttractions]);
+
+  const visibleAttractions = useMemo(() => {
+    if (priceFilter === 'free') {
+      return attractions.filter((a) => a.entryFeeINR === 0);
+    }
+    if (priceFilter === 'paid') {
+      return attractions.filter((a) => a.entryFeeINR > 0);
+    }
+    return attractions;
+  }, [attractions, priceFilter]);
+
+  const selectedAttractions = useMemo(
+    () =>
+      attractions.filter((a) =>
+        plannerDraft.selectedAttractionIds.includes(a.id)
+      ),
+    [attractions, plannerDraft.selectedAttractionIds]
+  );
+
+  const recommendedHotels = useMemo(
+    () =>
+      travelService.getRecommendedHotels(
+        destination.id,
+        plannerDraft.selectedAttractionIds,
+        attractions,
+        googleHotels.length > 0 ? googleHotels : plannerDraft.customHotels || []
+      ),
+    [
+      destination.id,
+      plannerDraft.selectedAttractionIds,
+      attractions,
+      googleHotels,
+      plannerDraft.customHotels,
+    ]
+  );
+
+  const selectedHotelScore = useMemo(
+    () =>
+      recommendedHotels.find(
+        (h) => h.hotel.id === plannerDraft.selectedHotelId
+      ) ||
+      recommendedHotels[0] ||
+      null,
+    [recommendedHotels, plannerDraft.selectedHotelId]
+  );
+
+  const osmHotelsScored = useMemo(() => {
+    const refs =
+      selectedAttractions.length > 0 ? selectedAttractions : attractions;
+    return osmHotels
+      .map((oh) => {
+        const avg =
+          refs.length === 0
+            ? 1.5
+            : Number(
+                (
+                  refs.reduce(
+                    (s, a) =>
+                      s + calculateDistanceKm(oh.coordinates, a.coordinates),
+                    0
+                  ) / refs.length
+                ).toFixed(1)
+              );
+        return { ...oh, distanceFromCenterKm: avg };
+      })
+      .sort(
+        (a, b) =>
+          (a.distanceFromCenterKm || 0) - (b.distanceFromCenterKm || 0)
+      );
+  }, [osmHotels, selectedAttractions, attractions]);
+
+  const recommendedRestaurants = useMemo(
+    () =>
+      travelService.getRecommendedRestaurants(
+        destination.id,
+        plannerDraft.selectedAttractionIds,
+        attractions
+      ),
+    [destination.id, plannerDraft.selectedAttractionIds, attractions]
+  );
+
+  const localTransports = useMemo(
+    () => travelService.getLocalTransportByDestination(destination.id),
+    [destination.id]
+  );
+
+  const selectedLocalTransport = useMemo(
+    () =>
+      localTransports.find(
+        (l) => l.id === plannerDraft.selectedLocalTransportId
+      ) ||
+      localTransports[0] ||
+      null,
+    [localTransports, plannerDraft.selectedLocalTransportId]
+  );
+
+  const totalDays = Math.max(
+    2,
+    getDaysBetween(plannerDraft.startDate, plannerDraft.endDate)
+  );
+  const nights = Math.max(1, totalDays - 1);
+
+  useEffect(() => {
+    if (
+      recommendedHotels.length > 0 &&
+      !recommendedHotels.some(
+        (h) => h.hotel.id === plannerDraft.selectedHotelId
+      )
+    ) {
+      updatePlannerDraft({ selectedHotelId: recommendedHotels[0].hotel.id });
+    }
+  }, [recommendedHotels, plannerDraft.selectedHotelId, updatePlannerDraft]);
+
+  useEffect(() => {
+    if (
+      localTransports.length > 0 &&
+      !localTransports.some(
+        (l) => l.id === plannerDraft.selectedLocalTransportId
+      )
+    ) {
+      updatePlannerDraft({ selectedLocalTransportId: localTransports[0].id });
+    }
+  }, [
+    localTransports,
+    plannerDraft.selectedLocalTransportId,
+    updatePlannerDraft,
+  ]);
+
+  const handleDestinationChange = async (
+    cityNameOrId: string,
+    placeId?: string
+  ) => {
+    setValidationMsg('');
+    setAttractionSearchQuery('');
+    const resolved = await resolveCitySelectionToDestination(
+      cityNameOrId,
+      placeId
+    );
+    const curated = matchCuratedDestination(resolved.id);
+    const newAttractions = travelService.getAttractionsByDestination(resolved.id);
+    const defaultIds = newAttractions.slice(0, 3).map((a) => a.id);
+    const newRestaurants = travelService.getRecommendedRestaurants(
+      resolved.id,
+      defaultIds
+    );
+    setDestinationInput(resolved.name);
+    updatePlannerDraft({
+      destinationId: resolved.id,
+      customDestination: curated ? null : resolved,
+      selectedAttractionIds: defaultIds,
+      customAttractions: [],
+      customHotels: [],
+      selectedHotelId: null,
+      selectedRestaurantIds: newRestaurants
+        .slice(0, 2)
+        .map((r) => r.restaurant.id),
+      customItinerary: null,
+    });
+  };
+
+  const handleSearchGoogleAttractions = async (queryOverride?: string) => {
+    const q = (queryOverride ?? attractionSearchQuery).trim();
+    if (!q) return;
+    setLoadingGoogleAttractions(true);
+    const results = await fetchGoogleDestinationAttractions(
+      destination.name,
+      destination.id,
+      q
+    );
+    if (results.length > 0) {
+      setGoogleAttractions((prev) => {
+        const merged = [...results];
+        prev.forEach((p) => {
+          if (!merged.some((m) => m.id === p.id)) merged.push(p);
+        });
+        return merged;
+      });
+      showToast(`Found ${results.length} places for "${q}" via Google Maps.`);
+    } else {
+      showToast(`No extra Google Maps matches found for "${q}".`);
+    }
+    setLoadingGoogleAttractions(false);
+  };
+
+  const toggleAttraction = (attrId: string) => {
+    const exists = plannerDraft.selectedAttractionIds.includes(attrId);
+    const updated = exists
+      ? plannerDraft.selectedAttractionIds.filter((id) => id !== attrId)
+      : [...plannerDraft.selectedAttractionIds, attrId];
+    const targetObj = attractions.find((a) => a.id === attrId);
+    const existingCustom = plannerDraft.customAttractions || [];
+    const nextCustom =
+      targetObj &&
+      targetObj.dataSource === 'live_api' &&
+      !existingCustom.some((c) => c.id === targetObj.id)
+        ? [...existingCustom, targetObj]
+        : existingCustom;
+
+    updatePlannerDraft({
+      selectedAttractionIds: updated,
+      customAttractions: nextCustom,
+      customItinerary: null,
+    });
+  };
+
+  const selectedRestaurants = useMemo(
+    () =>
+      recommendedRestaurants
+        .map((r) => r.restaurant)
+        .filter((r) => plannerDraft.selectedRestaurantIds.includes(r.id)),
+    [recommendedRestaurants, plannerDraft.selectedRestaurantIds]
+  );
+
+  const generatedItinerary = useMemo(
+    () =>
+      travelService.generateDayWiseItinerary({
+        fromCity: plannerDraft.fromCity,
+        destination,
+        startDate: plannerDraft.startDate,
+        endDate: plannerDraft.endDate,
+        transport: selectedTransport,
+        attractions: selectedAttractions,
+        hotel: selectedHotelScore?.hotel || null,
+        restaurants: selectedRestaurants,
+        localTransport: selectedLocalTransport,
+      }),
+    [
+      plannerDraft.fromCity,
+      destination,
+      plannerDraft.startDate,
+      plannerDraft.endDate,
+      selectedTransport,
+      selectedAttractions,
+      selectedHotelScore,
+      selectedRestaurants,
+      selectedLocalTransport,
+    ]
+  );
+
+  const activeItinerary = plannerDraft.customItinerary ?? generatedItinerary;
+
+  const setEditableItinerary = (nextItems: ItineraryItem[]) => {
+    updatePlannerDraft({ customItinerary: nextItems });
+  };
+
+  const handleMoveItemDay = (itemId: string, nextDay: number) => {
+    setEditableItinerary(
+      activeItinerary.map((item) =>
+        item.id === itemId ? { ...item, dayNumber: nextDay } : item
+      )
+    );
+  };
+
+  const handleRemoveItineraryItem = (itemId: string) => {
+    setEditableItinerary(activeItinerary.filter((item) => item.id !== itemId));
+  };
+
+  const handleAddCustomStop = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customStopTitle.trim()) return;
+    const newItem: ItineraryItem = {
+      id: `custom-${Date.now()}`,
+      dayNumber: customStopDay,
+      slot: customStopSlot,
+      title: customStopTitle.trim(),
+      itemType: 'custom',
+      durationLabel: 'Flexible',
+      estimatedCostINR: 0,
+      notes: 'Added by you.',
+    };
+    setEditableItinerary([...activeItinerary, newItem]);
+    setCustomStopTitle('');
+    showToast(`Added to Day ${customStopDay}.`);
+  };
+
+  const validateStep1 = (): boolean => {
+    setValidationMsg('');
+    if (!plannerDraft.fromCity.trim()) {
+      setValidationMsg('Please enter where you are travelling from.');
+      return false;
+    }
+    if (
+      plannerDraft.fromCity.trim().toLowerCase() ===
+      destination.name.toLowerCase()
+    ) {
+      setValidationMsg(
+        `From city and destination (${destination.name}) must be different.`
+      );
+      return false;
+    }
+    if (
+      !plannerDraft.startDate ||
+      !plannerDraft.endDate ||
+      plannerDraft.endDate < plannerDraft.startDate
+    ) {
+      setValidationMsg('Please choose valid travel dates.');
+      return false;
+    }
+    if (!selectedTransport) {
+      setValidationMsg('Please select a Train or Bus to continue.');
+      return false;
+    }
+    return true;
+  };
+
+  const validateStep2 = (): boolean => {
+    setValidationMsg('');
+    if (plannerDraft.selectedAttractionIds.length === 0) {
+      setValidationMsg(
+        'Please select at least 1 attraction so we can suggest hotels nearby.'
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const goToStep = async (targetStep: 1 | 2 | 3 | 4) => {
+    if (
+      step === 1 &&
+      targetStep >= 2 &&
+      destinationInput.trim() &&
+      destinationInput.trim().toLowerCase() !== destination.name.toLowerCase()
+    ) {
+      await handleDestinationChange(destinationInput.trim());
+    }
+    if (targetStep >= 2 && !validateStep1()) return;
+    if (targetStep >= 3 && !validateStep2()) return;
+    navigate(`/trip-planner/step-${targetStep}`);
+  };
+
+  // Clean Budget Calculation
+  const transportCost =
+    (selectedTransport?.fareINR || 0) * plannerDraft.travellers * 2;
+  const roomsNeeded = Math.max(1, Math.ceil(plannerDraft.travellers / 2));
+  const hotelCost =
+    (selectedHotelScore?.hotel.pricePerNightINR || 0) * nights * roomsNeeded;
+  const attractionFeePerPerson = selectedAttractions.reduce(
+    (s, a) => s + a.entryFeeINR,
+    0
+  );
+  const attractionEntryCost = attractionFeePerPerson * plannerDraft.travellers;
+  const localTransitCost =
+    (selectedLocalTransport?.estimatedDailyCostINR || 0) * totalDays;
+  const mealsCost = Math.round(totalDays * 500 * plannerDraft.travellers);
+  const totalEstimatedBudget =
+    transportCost +
+    hotelCost +
+    attractionEntryCost +
+    localTransitCost +
+    mealsCost;
+
+  const irctcPortalUrl = 'https://www.irctc.co.in/nget/train-search';
+  const destRailInfo = CITY_RAIL_MAP[destination.id];
+
+  const handleSavePlan = () => {
+    saveTripPlan({
+      title: `${plannerDraft.fromCity} → ${destination.name} (${totalDays}D Plan)`,
+      fromCity: plannerDraft.fromCity,
+      destinationId: destination.id,
+      startDate: plannerDraft.startDate,
+      endDate: plannerDraft.endDate,
+      travellers: plannerDraft.travellers,
+      targetBudgetINR: plannerDraft.targetBudgetINR,
+      preferredTransportMode: plannerDraft.preferredTransportMode,
+      selectedTransportId: selectedTransport?.id ?? null,
+      selectedAttractionIds: plannerDraft.selectedAttractionIds,
+      selectedHotelId: selectedHotelScore?.hotel.id ?? null,
+      selectedRestaurantIds: plannerDraft.selectedRestaurantIds,
+      selectedLocalTransportId: selectedLocalTransport?.id ?? null,
+      selectedGuideId: null,
+      itinerary: activeItinerary,
+    });
+  };
+
+  const handleBookTrip = () => {
+    const coreFare = transportCost + hotelCost;
+    openBookingCheckout({
+      bookingType: 'custom_trip',
+      title: `Trip: ${plannerDraft.fromCity} → ${destination.name}`,
+      subtitle: `${selectedTransport?.operatorName || 'Train/Bus'} + ${
+        selectedHotelScore?.hotel.name || 'Hotel'
+      } (${nights} Nights)`,
+      travelDate: plannerDraft.startDate,
+      returnOrCheckoutDate: plannerDraft.endDate,
+      travellersCount: plannerDraft.travellers,
+      baseFareINR: coreFare,
+      taxesAndFeesINR: Math.round(coreFare * 0.08),
+    });
+  };
+
+  return (
+    <section className="py-8 sm:py-10 bg-[#f3e3d6]">
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 space-y-6">
+        {/* Clean Single-Line 4-Page Progress Bar */}
+        <nav
+          aria-label="Trip planning steps"
+          className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm border-b border-[#b8924a]/35 pb-4"
+        >
+          {[
+            { num: 1 as const, label: '1. From/To & Transport' },
+            { num: 2 as const, label: '2. Attractions' },
+            { num: 3 as const, label: '3. Central Hotels' },
+            { num: 4 as const, label: '4. Trip Guide' },
+          ].map((s, idx) => {
+            const active = step === s.num;
+            const passed = step > s.num;
+            return (
+              <React.Fragment key={s.num}>
+                <button
+                  type="button"
+                  onClick={() => goToStep(s.num)}
+                  className={`font-medium cursor-pointer transition-colors ${
+                    active
+                      ? 'text-[#7a1c1a] font-bold underline decoration-[#7a1c1a] decoration-2 underline-offset-8'
+                      : passed
+                      ? 'text-[#15803D] font-semibold'
+                      : 'text-[#6e5a52] hover:text-[#7a1c1a]'
+                  }`}
+                >
+                  {s.label}
+                </button>
+                {idx < 3 && <span className="text-[#a8823c]">→</span>}
+              </React.Fragment>
+            );
+          })}
+        </nav>
+
+        {validationMsg && (
+          <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs sm:text-sm font-medium text-rose-700">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{validationMsg}</span>
+          </div>
+        )}
+
+        {/* ============================================================
+            STEP 1: FROM / TO + BUS OR TRAIN PICKER
+           ============================================================ */}
+        {step === 1 && (
+          <div className="space-y-6">
+            <div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+                Where are you travelling?
+              </h1>
+              <p className="text-sm text-[#6e5a52] mt-1">
+                Enter your starting city and destination to see trains and buses.
+              </p>
+            </div>
+
+            <div className="cream-card rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-end">
+              <GoogleCityAutocompleteInput
+                id="planner-from-city"
+                label="From City"
+                mode="from"
+                value={plannerDraft.fromCity}
+                placeholder="From city (Google Maps)..."
+                onChangeText={(next) =>
+                  updatePlannerDraft({ fromCity: next, fromCoordinates: null })
+                }
+                onSelectCity={handleSelectFromCity}
+              />
+
+              <GoogleCityAutocompleteInput
+                id="planner-dest-city"
+                label="To Destination"
+                mode="destination"
+                value={destinationInput}
+                placeholder="Any Indian city (Google Maps)..."
+                onChangeText={setDestinationInput}
+                onSelectCity={(sel) =>
+                  handleDestinationChange(sel.cityName, sel.placeId)
+                }
+              />
+
+              <div>
+                <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+                  Start Date
+                </label>
+                <input
+                  type="date"
+                  value={plannerDraft.startDate}
+                  onChange={(e) =>
+                    updatePlannerDraft({
+                      startDate: e.target.value,
+                      customItinerary: null,
+                    })
+                  }
+                  className="stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+                  Return Date
+                </label>
+                <input
+                  type="date"
+                  value={plannerDraft.endDate}
+                  onChange={(e) =>
+                    updatePlannerDraft({
+                      endDate: e.target.value,
+                      customItinerary: null,
+                    })
+                  }
+                  className="stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+                  Travellers
+                </label>
+                <select
+                  value={plannerDraft.travellers}
+                  onChange={(e) =>
+                    updatePlannerDraft({ travellers: Number(e.target.value) })
+                  }
+                  className="stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? 'Person' : 'People'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updatePlannerDraft({ preferredTransportMode: 'train' })
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                      plannerDraft.preferredTransportMode === 'train'
+                        ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                        : 'bg-[#f7f2e9] border border-[#b8924a]/35 text-[#2a1210] hover:bg-[#efe0cf]'
+                    }`}
+                  >
+                    <TrainFront className="h-4 w-4" />
+                    <span>
+                      Trains ({liveTrains.length > 0 ? liveTrains.length : '3'})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updatePlannerDraft({ preferredTransportMode: 'bus' })
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                      plannerDraft.preferredTransportMode === 'bus'
+                        ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                        : 'bg-[#f7f2e9] border border-[#b8924a]/35 text-[#2a1210] hover:bg-[#efe0cf]'
+                    }`}
+                  >
+                    <Bus className="h-4 w-4" />
+                    <span>Buses (3)</span>
+                  </button>
+                </div>
+
+                <span className="text-xs font-medium text-[#15803D]">
+                  {plannerDraft.preferredTransportMode === 'train' && isLiveRail
+                    ? railProvider === 'railradar'
+                      ? 'Live RailRadar · IRCTC schedules'
+                      : railProvider === 'irctc-dev'
+                      ? 'Live IRCTC API schedules'
+                      : 'Live Indian Railways schedules'
+                    : roadMetrics
+                    ? `${roadMetrics.distanceKm} km highway route`
+                    : 'Sample schedules'}
+                </span>
+              </div>
+
+              {destRailInfo &&
+                !destRailInfo.hasDirectRail &&
+                plannerDraft.preferredTransportMode === 'train' && (
+                  <p className="text-xs font-medium text-[#7a1c1a]">
+                    Note: Trains arrive at nearby {destRailInfo.stationName}. For
+                    direct city drop, pick Buses.
+                  </p>
+                )}
+
+              {loadingRoutes ? (
+                <div className="py-8 flex items-center justify-center gap-2 text-sm text-[#6e5a52]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#7a1c1a]" />
+                  <span>Loading routes...</span>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#b8924a]/25 rounded-2xl border border-[#b8924a]/40 bg-[#f7f2e9] overflow-hidden shadow-xs">
+                  {availableRoutes.map((route) => {
+                    const isSelected = selectedTransport?.id === route.id;
+                    return (
+                      <div
+                        key={route.id}
+                        className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                          isSelected ? 'bg-[#efe0cf]' : 'hover:bg-[#fbf6ee]'
+                        }`}
+                      >
+                        <div className="space-y-0.5">
+                          <div className="font-display text-sm sm:text-base font-bold text-[#2a1210]">
+                            {route.operatorName}{' '}
+                            <span className="text-xs font-normal text-[#6e5a52]">
+                              (#{route.serviceCode} · {route.travelClass})
+                            </span>
+                          </div>
+                          <div className="text-xs text-[#6e5a52]">
+                            {route.departureTime} → {route.arrivalTime} ·{' '}
+                            {route.durationLabel}
+                            {route.stopsLabel ? ` · ${route.stopsLabel}` : ''}
+                          </div>
+                          {route.mode === 'train' && route.dataSource === 'live_api' && (
+                            <div className="text-[11px] font-medium text-[#7a1c1a]/85">
+                              {route.fromCity} → {route.toCity}
+                            </div>
+                          )}
+                          <LiveTrainDetailsPanel
+                            route={route}
+                            travelDate={plannerDraft.startDate}
+                            compact
+                            onSelectClassFare={(travelClass, fareINR) =>
+                              setSelectedTrainClassOverride((prev) => ({
+                                ...prev,
+                                [route.id]: { travelClass, fareINR },
+                              }))
+                            }
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <div className="text-right">
+                            <span className="font-display text-base font-bold text-[#2a1210]">
+                              {formatINR(route.fareINR)}
+                            </span>
+                            {route.mode === 'train' && (
+                              <a
+                                href={irctcPortalUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block text-[11px] font-semibold text-[#c7483b] hover:underline"
+                              >
+                                IRCTC ↗
+                              </a>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updatePlannerDraft({
+                                selectedTransportId: route.id,
+                                customItinerary: null,
+                              })
+                            }
+                            className={`rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                                : 'bg-[#fbf6ee] text-[#7a1c1a] border border-[#b8924a]/45 hover:bg-[#7a1c1a] hover:text-[#f7f2e9]'
+                            }`}
+                          >
+                            {isSelected ? 'Selected ✓' : 'Select'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => goToStep(2)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#7a1c1a] px-6 py-3 text-sm font-semibold text-[#f7f2e9] hover:bg-[#5e1412] transition-colors cursor-pointer"
+              >
+                <span>Next: Choose Tourist Attractions</span>
+                <ArrowRight className="h-4 w-4 text-[#e0b860]" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================
+            STEP 2: CHOOSE ATTRACTIONS (FREE / PAID COST IN BRACKETS)
+           ============================================================ */}
+        {step === 2 && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+                  Pick places to visit in {destination.name}
+                </h1>
+                <p className="text-sm text-[#6e5a52] mt-1">
+                  Powered by Travking &amp; Google Maps Places · Ticket cost is shown in brackets next to each place.
+                </p>
+              </div>
+
+              <div className="flex gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'free', label: 'Free' },
+                    { id: 'paid', label: 'Paid' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setPriceFilter(tab.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                      priceFilter === tab.id
+                        ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                        : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#6e5a52] hover:border-[#7a1c1a]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Google Maps Live Attraction Search Bar */}
+            <div className="cream-card rounded-2xl p-4 space-y-2.5">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSearchGoogleAttractions();
+                }}
+                className="flex flex-col sm:flex-row gap-2"
+              >
+                <div className="relative flex-1">
+                  <MapPin className="h-4 w-4 text-[#7a1c1a] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={attractionSearchQuery}
+                    onChange={(e) => setAttractionSearchQuery(e.target.value)}
+                    placeholder={`Search specific attractions in ${destination.name} via Google Maps (e.g., temples, waterfalls, markets)...`}
+                    className="stone-panel w-full rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loadingGoogleAttractions}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7a1c1a] px-4 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] disabled:opacity-60 cursor-pointer shrink-0"
+                >
+                  {loadingGoogleAttractions ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Search className="h-3.5 w-3.5 text-[#e0b860]" />
+                  )}
+                  <span>Find Places</span>
+                </button>
+              </form>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="font-semibold text-[#6e5a52] mr-1">
+                  Quick Google Maps Picks:
+                </span>
+                {['Temples', 'Viewpoints', 'Museums', 'Nature Parks', 'Local Markets'].map(
+                  (tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        setAttractionSearchQuery(tag);
+                        handleSearchGoogleAttractions(tag);
+                      }}
+                      className="rounded-full border border-[#b8924a]/40 bg-[#fbf6ee] px-2.5 py-0.5 font-medium text-[#2a1210] hover:bg-[#efe0cf] hover:text-[#7a1c1a] cursor-pointer"
+                    >
+                      + {tag}
+                    </button>
+                  )
+                )}
+                {googleAttractions.length > 0 && (
+                  <span className="ml-auto font-semibold text-[#15803D]">
+                    {googleAttractions.length} Google Maps Places loaded
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {loadingGoogleAttractions && visibleAttractions.length === 0 ? (
+              <div className="cream-card rounded-2xl p-10 flex items-center justify-center gap-2 text-sm font-medium text-[#6e5a52]">
+                <Loader2 className="h-4 w-4 animate-spin text-[#7a1c1a]" />
+                <span>Loading attraction points from Google Maps Places...</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {visibleAttractions.map((attr) => {
+                  const checked = plannerDraft.selectedAttractionIds.includes(
+                    attr.id
+                  );
+                  const isFree = attr.entryFeeINR === 0;
+                  const costInBrackets = isFree
+                    ? attr.dataSource === 'live_api'
+                      ? '(Free — est.)'
+                      : '(Free)'
+                    : attr.dataSource === 'live_api'
+                    ? `(Paid — ~${formatINR(attr.entryFeeINR)})`
+                    : `(Paid — ${formatINR(attr.entryFeeINR)} / ticket)`;
+                  return (
+                    <div
+                      key={attr.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => toggleAttraction(attr.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleAttraction(attr.id);
+                        }
+                      }}
+                      className={`text-left rounded-2xl border p-4 flex items-start justify-between gap-3 transition-all cursor-pointer ${
+                        checked
+                          ? 'border-[#7a1c1a] bg-[#efe0cf] ring-2 ring-[#7a1c1a]/20'
+                          : 'border-[#b8924a]/35 bg-[#f7f2e9] hover:border-[#7a1c1a]/60'
+                      }`}
+                    >
+                      <div className="space-y-1 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h2 className="font-display text-sm sm:text-base font-bold text-[#2a1210]">
+                            {attr.name}{' '}
+                            <span
+                              className={`text-xs font-semibold ${
+                                isFree ? 'text-[#15803D]' : 'text-[#7a1c1a]'
+                              }`}
+                            >
+                              {costInBrackets}
+                            </span>
+                          </h2>
+                        </div>
+                        <p className="text-xs text-[#6e5a52] line-clamp-2">
+                          {attr.description}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#6e5a52]/85 pt-1">
+                          <span>
+                            {attr.category} · {attr.estimatedHours} hrs ·{' '}
+                            {attr.bestTimeOfDay}
+                          </span>
+                          {attr.dataSource === 'live_api' && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-semibold text-[#15803D]">
+                              <Star className="h-2.5 w-2.5 fill-current" />
+                              Google Maps {attr.rating}
+                              {attr.userRatingCount
+                                ? ` (${attr.userRatingCount.toLocaleString()})`
+                                : ''}
+                            </span>
+                          )}
+                          {attr.googleMapsUri && (
+                            <a
+                              href={attr.googleMapsUri}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-0.5 text-[#7a1c1a] font-semibold hover:underline"
+                            >
+                              <span>Map</span>
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded-full border shrink-0 mt-0.5 ${
+                          checked
+                            ? 'bg-[#7a1c1a] border-[#7a1c1a] text-[#e0b860]'
+                            : 'border-[#b8924a]/45 bg-[#fbf6ee] text-transparent'
+                        }`}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => goToStep(1)}
+                className="rounded-xl border border-[#b8924a]/45 bg-[#f7f2e9] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+              >
+                ← Back to Transport
+              </button>
+
+              <div className="flex items-center gap-4">
+                <span className="text-xs font-medium text-[#6e5a52]">
+                  {selectedAttractions.length} selected (
+                  {attractionFeePerPerson === 0
+                    ? 'Free'
+                    : `${formatINR(attractionFeePerPerson)}/person`}
+                  )
+                </span>
+                <button
+                  type="button"
+                  onClick={() => goToStep(3)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#7a1c1a] px-6 py-3 text-sm font-semibold text-[#f7f2e9] hover:bg-[#5e1412] transition-colors cursor-pointer"
+                >
+                  <span>Next: Suggested Central Hotels</span>
+                  <ArrowRight className="h-4 w-4 text-[#e0b860]" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================
+            STEP 3: SUGGEST HOTELS WITH BEST CONNECTIVITY TO CHOSEN ATTRACTIONS
+           ============================================================ */}
+        {step === 3 && (
+          <div className="space-y-6">
+            <div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+                Suggested Hotels Near Your Chosen Attractions
+              </h1>
+              <p className="text-sm text-[#6e5a52] mt-1">
+                Ranked by average distance and transit connectivity to:{' '}
+                <strong className="text-[#7a1c1a]">
+                  {selectedAttractions.map((a) => a.name).join(', ')}
+                </strong>
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {recommendedHotels.map((item, idx) => {
+                const isSelected =
+                  selectedHotelScore?.hotel.id === item.hotel.id;
+                return (
+                  <div
+                    key={item.hotel.id}
+                    className={`rounded-2xl border p-4 sm:p-5 flex flex-col md:flex-row gap-4 transition-all ${
+                      isSelected
+                        ? 'border-[#7a1c1a] bg-[#efe0cf] ring-2 ring-[#7a1c1a]/20'
+                        : 'border-[#b8924a]/35 bg-[#f7f2e9] hover:border-[#7a1c1a]/60'
+                    }`}
+                  >
+                    <img
+                      src={item.hotel.image}
+                      alt={item.hotel.name}
+                      className="h-44 md:h-auto md:w-56 rounded-xl object-cover shrink-0 bg-[#f3e3d6]"
+                    />
+
+                    <div className="flex-1 flex flex-col justify-between space-y-3">
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {idx === 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#7a1c1a] px-2.5 py-0.5 text-[11px] font-semibold text-[#e0b860]">
+                                <BadgeCheck className="h-3.5 w-3.5" />
+                                Best Connectivity
+                              </span>
+                            )}
+                            <span className="rounded-full bg-[#DCFCE7] border border-[#15803D]/25 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
+                              {item.connectivityRating} · {item.avgDistanceKm}{' '}
+                              km avg
+                            </span>
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2a1210]">
+                            <Star className="h-3.5 w-3.5 fill-current text-[#a8823c]" />
+                            {item.hotel.guestScore}/5 ({item.hotel.reviewCount})
+                          </span>
+                        </div>
+
+                        <div>
+                          <h2 className="font-display text-lg font-bold text-[#2a1210]">
+                            {item.hotel.name}
+                          </h2>
+                          <p className="text-xs text-[#6e5a52]">
+                            {item.hotel.neighbourhood} ·{' '}
+                            {item.hotel.connectivityNote}
+                          </p>
+                        </div>
+
+                        {/* Exact Distance to Each Chosen Attraction */}
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {item.perAttractionDistances.map((d) => (
+                            <span
+                              key={d.attractionId}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#fbf6ee] border border-[#b8924a]/35 px-2.5 py-1 text-[11px] text-[#2a1210]"
+                            >
+                              <Navigation className="h-3 w-3 text-[#c7483b]" />
+                              <span>{d.name}:</span>
+                              <strong className="text-[#7a1c1a]">{d.distanceKm} km</strong>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#b8924a]/25">
+                        <div>
+                          <span className="font-display text-xl font-bold text-[#2a1210]">
+                            {formatINR(item.hotel.pricePerNightINR)}
+                          </span>
+                          <span className="text-xs text-[#6e5a52]">
+                            {' '}
+                            / night ({item.hotel.propertyType})
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updatePlannerDraft({
+                              selectedHotelId: item.hotel.id,
+                              customItinerary: null,
+                            });
+                            showToast(`Selected ${item.hotel.name}!`);
+                          }}
+                          className={`rounded-xl px-5 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                              : 'bg-[#fbf6ee] text-[#7a1c1a] border border-[#b8924a]/45 hover:bg-[#7a1c1a] hover:text-[#f7f2e9]'
+                          }`}
+                        >
+                          {isSelected ? 'Selected ✓' : 'Select Hotel'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {osmHotelsScored.length > 0 && (
+              <div className="cream-card rounded-2xl p-4 space-y-2.5">
+                <div className="text-xs font-semibold text-[#6e5a52]">
+                  More nearby stays on OpenStreetMap around your spots:
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {osmHotelsScored.slice(0, 4).map((oh) => (
+                    <div
+                      key={oh.id}
+                      className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 px-3 py-2 flex items-center justify-between text-xs"
+                    >
+                      <span className="font-medium text-[#2a1210] truncate">
+                        {oh.name} ({oh.streetOrArea})
+                      </span>
+                      <span className="text-[#15803D] font-semibold shrink-0 ml-2">
+                        {oh.distanceFromCenterKm} km avg
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => goToStep(2)}
+                className="rounded-xl border border-[#b8924a]/45 bg-[#f7f2e9] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+              >
+                ← Back to Attractions
+              </button>
+
+              <button
+                type="button"
+                onClick={() => goToStep(4)}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#7a1c1a] px-6 py-3 text-sm font-semibold text-[#f7f2e9] hover:bg-[#5e1412] transition-colors cursor-pointer"
+              >
+                <span>Next: View Complete Trip Guide</span>
+                <ArrowRight className="h-4 w-4 text-[#e0b860]" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ============================================================
+            STEP 4: SIMPLE COMPLETE TRIP GUIDE
+           ============================================================ */}
+        {step === 4 && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+                  {plannerDraft.fromCity} → {destination.name} ({totalDays}-Day
+                  Trip Guide)
+                </h1>
+                <p className="text-xs sm:text-sm text-[#6e5a52] mt-1 flex flex-wrap items-center gap-3">
+                  <span>
+                    {plannerDraft.startDate} to {plannerDraft.endDate} ·{' '}
+                    {plannerDraft.travellers} Travellers
+                  </span>
+                  {weatherDays.length > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[#7a1c1a] font-semibold">
+                      <CloudSun className="h-4 w-4 text-[#c7483b]" />
+                      {weatherDays[0].minC}°–{weatherDays[0].maxC}°C
+                    </span>
+                  )}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleSavePlan}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#b8924a]/45 bg-[#f7f2e9] px-3.5 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                >
+                  <BookmarkCheck className="h-3.5 w-3.5" />
+                  <span>Save</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#b8924a]/45 bg-[#f7f2e9] px-3.5 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBookTrip}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#7a1c1a] px-4 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
+                >
+                  <span>Est. Total: {formatINR(totalEstimatedBudget)}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#e0b860]" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="cream-card rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#6e5a52]">
+                  <span className="inline-flex items-center gap-1.5 text-[#7a1c1a]">
+                    {plannerDraft.preferredTransportMode === 'train' ? (
+                      <TrainFront className="h-4 w-4 text-[#c7483b]" />
+                    ) : (
+                      <Bus className="h-4 w-4 text-[#c7483b]" />
+                    )}
+                    YOUR TRANSPORT
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(1)}
+                    className="text-[#c7483b] hover:underline cursor-pointer"
+                  >
+                    Change
+                  </button>
+                </div>
+                <div className="font-display text-base font-bold text-[#2a1210]">
+                  {selectedTransport?.operatorName}
+                </div>
+                <div className="text-xs text-[#6e5a52]">
+                  {selectedTransport?.departureTime} →{' '}
+                  {selectedTransport?.arrivalTime} (
+                  {selectedTransport?.durationLabel}) ·{' '}
+                  {formatINR(selectedTransport?.fareINR || 0)}/person
+                </div>
+                {selectedTransport?.mode === 'train' && (
+                  <a
+                    href={irctcPortalUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#c7483b] hover:underline pt-1"
+                  >
+                    <span>Book on IRCTC Official</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+
+              <div className="cream-card rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#6e5a52]">
+                  <span className="inline-flex items-center gap-1.5 text-[#7a1c1a]">
+                    <HotelIcon className="h-4 w-4 text-[#c7483b]" />
+                    SELECTED CENTRAL HOTEL
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(3)}
+                    className="text-[#c7483b] hover:underline cursor-pointer"
+                  >
+                    Change Hotel ({selectedHotelScore?.avgDistanceKm} km avg)
+                  </button>
+                </div>
+                <div className="font-display text-base font-bold text-[#2a1210]">
+                  {selectedHotelScore?.hotel.name}
+                </div>
+                <div className="text-xs text-[#6e5a52]">
+                  {selectedHotelScore?.hotel.connectivityNote} ·{' '}
+                  {formatINR(selectedHotelScore?.hotel.pricePerNightINR || 0)}
+                  /night
+                </div>
+              </div>
+            </div>
+
+            <div className="cream-card rounded-2xl p-5 space-y-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-lg font-bold text-[#2a1210]">
+                  Your Day-Wise Itinerary
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => goToStep(2)}
+                  className="text-xs font-semibold text-[#c7483b] hover:underline cursor-pointer"
+                >
+                  Edit Attractions
+                </button>
+              </div>
+
+              <div className="space-y-5">
+                {Array.from({ length: totalDays }, (_, i) => i + 1).map(
+                  (dayNum) => {
+                    const dayItems = activeItinerary.filter(
+                      (item) => item.dayNumber === dayNum
+                    );
+                    return (
+                      <div key={dayNum} className="space-y-2">
+                        <h3 className="font-display text-sm font-bold text-[#7a1c1a] border-b border-[#b8924a]/30 pb-1">
+                          Day {dayNum}
+                        </h3>
+                        {dayItems.length === 0 ? (
+                          <p className="text-xs text-[#6e5a52] py-1">
+                            Free time — add a place below if you like.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {dayItems.map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-[#fbf6ee] border border-[#b8924a]/30 px-3.5 py-2.5"
+                              >
+                                <div>
+                                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                                    <span className="font-semibold text-[#c7483b]">
+                                      {item.slot}
+                                    </span>
+                                    <span className="font-semibold text-[#2a1210]">
+                                      {item.title}
+                                    </span>
+                                    {item.itemType === 'attraction' && (
+                                      <span
+                                        className={
+                                          item.estimatedCostINR === 0
+                                            ? 'font-semibold text-[#15803D]'
+                                            : 'font-semibold text-[#7a1c1a]'
+                                        }
+                                      >
+                                        {item.estimatedCostINR === 0
+                                          ? '(Free)'
+                                          : `(Paid — ${formatINR(
+                                              item.estimatedCostINR
+                                            )})`}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-[#6e5a52] mt-0.5">
+                                    {item.durationLabel} · {item.notes}
+                                  </p>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <select
+                                    value={item.dayNumber}
+                                    onChange={(e) =>
+                                      handleMoveItemDay(
+                                        item.id,
+                                        Number(e.target.value)
+                                      )
+                                    }
+                                    className="rounded-lg bg-[#f7f2e9] border border-[#b8924a]/45 px-2 py-1 text-[11px] font-semibold text-[#2a1210]"
+                                  >
+                                    {Array.from(
+                                      { length: totalDays },
+                                      (_, d) => d + 1
+                                    ).map((d) => (
+                                      <option key={d} value={d}>
+                                        Day {d}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleRemoveItineraryItem(item.id)
+                                    }
+                                    aria-label={`Remove ${item.title}`}
+                                    className="rounded-lg p-1 text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+                )}
+              </div>
+
+              <form
+                onSubmit={handleAddCustomStop}
+                className="flex flex-wrap gap-2 pt-3 border-t border-[#b8924a]/30"
+              >
+                <select
+                  value={customStopDay}
+                  onChange={(e) => setCustomStopDay(Number(e.target.value))}
+                  className="stone-panel rounded-xl px-2.5 py-2 text-xs font-medium"
+                >
+                  {Array.from({ length: totalDays }, (_, i) => i + 1).map(
+                    (d) => (
+                      <option key={d} value={d}>
+                        Day {d}
+                      </option>
+                    )
+                  )}
+                </select>
+                <select
+                  value={customStopSlot}
+                  onChange={(e) =>
+                    setCustomStopSlot(e.target.value as ItineraryItem['slot'])
+                  }
+                  className="stone-panel rounded-xl px-2.5 py-2 text-xs font-medium"
+                >
+                  <option value="Morning">Morning</option>
+                  <option value="Afternoon">Afternoon</option>
+                  <option value="Evening">Evening</option>
+                </select>
+                <input
+                  type="text"
+                  value={customStopTitle}
+                  onChange={(e) => setCustomStopTitle(e.target.value)}
+                  placeholder="Add your own place or cafe..."
+                  className="stone-panel flex-1 min-w-[180px] rounded-xl px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#7a1c1a] px-3.5 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5 text-[#e0b860]" />
+                  <span>Add Stop</span>
+                </button>
+              </form>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="cream-card rounded-2xl p-4 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#7a1c1a]">
+                  <Utensils className="h-4 w-4 text-[#c7483b]" />
+                  <span>Nearby Restaurants</span>
+                </div>
+                <ul className="space-y-1.5 text-xs text-[#6e5a52]">
+                  {recommendedRestaurants.length > 0 ? (
+                    recommendedRestaurants.slice(0, 3).map((r) => (
+                      <li
+                        key={r.restaurant.id}
+                        className="flex justify-between gap-2"
+                      >
+                        <span>
+                          <strong className="text-[#2a1210]">
+                            {r.restaurant.name}
+                          </strong>{' '}
+                          ({r.restaurant.signatureDish})
+                        </span>
+                        <span className="shrink-0 font-semibold text-[#15803D]">
+                          {r.nearestDistanceKm} km
+                        </span>
+                      </li>
+                    ))
+                  ) : (
+                    <li>
+                      Explore popular local kitchens around{' '}
+                      <strong className="text-[#2a1210]">
+                        {selectedHotelScore?.hotel.neighbourhood ||
+                          destination.name}
+                      </strong>{' '}
+                      near your chosen attractions.
+                    </li>
+                  )}
+                </ul>
+              </div>
+
+              <div className="cream-card rounded-2xl p-4 space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#7a1c1a]">
+                  <Compass className="h-4 w-4 text-[#c7483b]" />
+                  <span>Local Getting Around</span>
+                </div>
+                {selectedLocalTransport && (
+                  <div className="text-xs text-[#6e5a52] space-y-1">
+                    <div className="font-semibold text-[#2a1210]">
+                      {selectedLocalTransport.mode} (~
+                      {formatINR(selectedLocalTransport.estimatedDailyCostINR)}
+                      /day)
+                    </div>
+                    <p>{selectedLocalTransport.bookingTip}</p>
+                  </div>
+                )}
+                <div className="flex items-center gap-1 text-[11px] text-[#6e5a52] pt-1">
+                  <MapPin className="h-3 w-3 text-[#c7483b]" />
+                  <span>Arrival Hub: {destination.hubStationOrStand}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};

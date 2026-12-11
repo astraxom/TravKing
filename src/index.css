@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "Inter", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-cream-glass: rgba(247, 242, 233, 0.96);
+  --color-cream-base: #f7f2e9;
+  --color-cream-canvas: #f3e3d6;
+  --color-stone-panel: #fbf6ee;
+  --color-ink: #2a1210;
+  --color-ink-muted: #6e5a52;
+  --color-lacquer: #7a1c1a;
+  --color-vermilion: #c7483b;
+  --color-gold-light: #e0b860;
+  --color-gold-line: #b8924a;
+  --color-gold-accent: #a8823c;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #f3e3d6;
+    color: #2a1210;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@layer components {
+  .cream-glass {
+    background-color: rgba(247, 242, 233, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(184, 146, 74, 0.38);
+    box-shadow: 0 12px 32px rgba(20, 11, 9, 0.14);
+  }
+
+  .cream-card {
+    background-color: #f7f2e9;
+    border: 1px solid rgba(184, 146, 74, 0.36);
+    box-shadow: 0 3px 14px rgba(42, 18, 16, 0.05);
+  }
+
+  .card-elevated {
+    background-color: #f7f2e9;
+    border: 1px solid rgba(184, 146, 74, 0.4);
+    box-shadow: 0 8px 26px rgba(42, 18, 16, 0.08);
+  }
+
+  .stone-panel {
+    background-color: #fbf6ee;
+    border: 1px solid rgba(184, 146, 74, 0.42);
+  }
+
+  .peach-chip {
+    background-color: #efe0cf;
+    color: #7a1c1a;
+    border: 1px solid rgba(184, 146, 74, 0.45);
+  }
+
+  .mono-label {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .hero-text-shadow {
+    text-shadow: 0 2px 14px rgba(18, 10, 8, 0.45);
+  }
+}
+
+/* Warm paper scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #ead6c5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b8924a;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8823c;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
