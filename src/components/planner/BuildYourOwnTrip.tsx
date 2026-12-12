@@ -48,7 +48,9 @@ import {
 } from '../../services/liveTravelApis';
 import { travelService } from '../../services/travelService';
 import { Attraction, Hotel, ItineraryItem, TransportRoute } from '../../types/travel';
-import { LiveTrainDetailsPanel } from '../common/LiveTrainDetailsPanel';
+import { FinalTicketAndBillsSection } from './FinalTicketAndBillsSection';
+import { LiveTripBudgetBar, TripBudgetBreakdown } from './LiveTripBudgetBar';
+import { TransportLegPicker } from './TransportLegPicker';
 import {
   calculateDistanceKm,
   formatINR,
@@ -75,11 +77,16 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
   const step = activeStep;
   const [validationMsg, setValidationMsg] = useState('');
 
-  // Step 1: Route & Live Transport (Google Places From/Destination + IRCTC)
+  // Step 1: Route & Live Transport (Google Places From/Destination + IRCTC Onward & Return)
   const [loadingRoutes, setLoadingRoutes] = useState(false);
   const [liveTrains, setLiveTrains] = useState<TransportRoute[]>([]);
   const [isLiveRail, setIsLiveRail] = useState(false);
   const [railProvider, setRailProvider] = useState<
+    'railradar' | 'irctc-dev' | 'loko' | null
+  >(null);
+  const [liveReturnTrains, setLiveReturnTrains] = useState<TransportRoute[]>([]);
+  const [isLiveReturnRail, setIsLiveReturnRail] = useState(false);
+  const [returnRailProvider, setReturnRailProvider] = useState<
     'railradar' | 'irctc-dev' | 'loko' | null
   >(null);
   const [selectedTrainClassOverride, setSelectedTrainClassOverride] = useState<
@@ -101,6 +108,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
   const [customStopSlot, setCustomStopSlot] =
     useState<ItineraryItem['slot']>('Afternoon');
   const [customStopTitle, setCustomStopTitle] = useState('');
+  const [customStopCost, setCustomStopCost] = useState('');
 
   const destination = useMemo(() => {
     if (
@@ -137,6 +145,10 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
     }
   };
 
+  const includeReturnTransport = plannerDraft.includeReturnTransport ?? true;
+  const returnTransportMode =
+    plannerDraft.returnTransportMode ?? plannerDraft.preferredTransportMode;
+
   useEffect(() => {
     if (plannerDraft.fromCity.trim().length < 2 || destination.name.trim().length < 2) {
       return;
@@ -145,6 +157,10 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
     setLoadingRoutes(true);
 
     const timer = window.setTimeout(() => {
+      const fromAsDestId =
+        matchCuratedDestination(plannerDraft.fromCity)?.id ||
+        plannerDraft.fromCity.trim().toLowerCase();
+
       Promise.all([
         fetchLiveTrains(
           plannerDraft.fromCity,
@@ -152,16 +168,25 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
           destination.name,
           plannerDraft.startDate
         ),
+        fetchLiveTrains(
+          destination.name,
+          fromAsDestId,
+          plannerDraft.fromCity,
+          plannerDraft.endDate
+        ),
         fetchLiveRoadMetrics(
           plannerDraft.fromCity,
           destination.coordinates,
           plannerDraft.fromCoordinates
         ),
-      ]).then(([railRes, roadRes]) => {
+      ]).then(([railRes, returnRailRes, roadRes]) => {
         if (cancelled) return;
         setLiveTrains(railRes.trains);
         setIsLiveRail(railRes.isLive);
         setRailProvider(railRes.provider || null);
+        setLiveReturnTrains(returnRailRes.trains);
+        setIsLiveReturnRail(returnRailRes.isLive);
+        setReturnRailProvider(returnRailRes.provider || null);
         setSelectedTrainClassOverride({});
         setRoadMetrics(roadRes);
         setLoadingRoutes(false);
@@ -179,6 +204,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
     destination.name,
     destination.coordinates,
     plannerDraft.startDate,
+    plannerDraft.endDate,
   ]);
 
   useEffect(() => {
@@ -254,6 +280,48 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
     [availableRoutes, plannerDraft.selectedTransportId]
   );
 
+  const availableReturnRoutes = useMemo(() => {
+    const returnDestId =
+      matchCuratedDestination(plannerDraft.fromCity)?.id ||
+      plannerDraft.fromCity.trim().toLowerCase();
+    const sampleReturnRoutes = travelService
+      .searchTransportRoutes({
+        mode: returnTransportMode,
+        fromCity: destination.name,
+        destinationId: returnDestId,
+        destinationName: plannerDraft.fromCity,
+      })
+      .map((r) => ({ ...r, id: `ret-${r.id}` }));
+
+    if (returnTransportMode === 'train') {
+      if (liveReturnTrains.length === 0) {
+        return scaleSampleRoutesWithDistance(sampleReturnRoutes, roadMetrics);
+      }
+      return liveReturnTrains.map((t) =>
+        selectedTrainClassOverride[t.id]
+          ? { ...t, ...selectedTrainClassOverride[t.id] }
+          : t
+      );
+    }
+
+    return scaleSampleRoutesWithDistance(sampleReturnRoutes, roadMetrics);
+  }, [
+    returnTransportMode,
+    plannerDraft.fromCity,
+    destination.name,
+    liveReturnTrains,
+    selectedTrainClassOverride,
+    roadMetrics,
+  ]);
+
+  const selectedReturnTransport = useMemo(
+    () =>
+      availableReturnRoutes.find(
+        (r) => r.id === plannerDraft.selectedReturnTransportId
+      ) || null,
+    [availableReturnRoutes, plannerDraft.selectedReturnTransportId]
+  );
+
   useEffect(() => {
     if (
       availableRoutes.length > 0 &&
@@ -262,6 +330,25 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
       updatePlannerDraft({ selectedTransportId: availableRoutes[0].id });
     }
   }, [availableRoutes, plannerDraft.selectedTransportId, updatePlannerDraft]);
+
+  useEffect(() => {
+    if (
+      includeReturnTransport &&
+      availableReturnRoutes.length > 0 &&
+      !availableReturnRoutes.some(
+        (r) => r.id === plannerDraft.selectedReturnTransportId
+      )
+    ) {
+      updatePlannerDraft({
+        selectedReturnTransportId: availableReturnRoutes[0].id,
+      });
+    }
+  }, [
+    includeReturnTransport,
+    availableReturnRoutes,
+    plannerDraft.selectedReturnTransportId,
+    updatePlannerDraft,
+  ]);
 
   const attractions = useMemo(() => {
     const builtIn = travelService.getAttractionsByDestination(destination.id);
@@ -501,6 +588,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
         startDate: plannerDraft.startDate,
         endDate: plannerDraft.endDate,
         transport: selectedTransport,
+        returnTransport: selectedReturnTransport,
+        includeReturnTransport,
         attractions: selectedAttractions,
         hotel: selectedHotelScore?.hotel || null,
         restaurants: selectedRestaurants,
@@ -512,6 +601,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
       plannerDraft.startDate,
       plannerDraft.endDate,
       selectedTransport,
+      selectedReturnTransport,
+      includeReturnTransport,
       selectedAttractions,
       selectedHotelScore,
       selectedRestaurants,
@@ -540,6 +631,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
   const handleAddCustomStop = (e: React.FormEvent) => {
     e.preventDefault();
     if (!customStopTitle.trim()) return;
+    const costValue = Math.max(0, Math.round(Number(customStopCost) || 0));
     const newItem: ItineraryItem = {
       id: `custom-${Date.now()}`,
       dayNumber: customStopDay,
@@ -547,12 +639,22 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
       title: customStopTitle.trim(),
       itemType: 'custom',
       durationLabel: 'Flexible',
-      estimatedCostINR: 0,
-      notes: 'Added by you.',
+      estimatedCostINR: costValue,
+      notes:
+        costValue > 0
+          ? `Added by you (${formatINR(costValue)}/person).`
+          : 'Added by you.',
     };
     setEditableItinerary([...activeItinerary, newItem]);
     setCustomStopTitle('');
-    showToast(`Added to Day ${customStopDay}.`);
+    setCustomStopCost('');
+    showToast(
+      costValue > 0
+        ? `Added to Day ${customStopDay} (+${formatINR(
+            costValue * plannerDraft.travellers
+          )} to budget).`
+        : `Added to Day ${customStopDay}.`
+    );
   };
 
   const validateStep1 = (): boolean => {
@@ -579,7 +681,11 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
       return false;
     }
     if (!selectedTransport) {
-      setValidationMsg('Please select a Train or Bus to continue.');
+      setValidationMsg('Please select an Onward Train or Bus to continue.');
+      return false;
+    }
+    if (includeReturnTransport && !selectedReturnTransport) {
+      setValidationMsg('Please select a Return Train or Bus to continue.');
       return false;
     }
     return true;
@@ -610,29 +716,78 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
     navigate(`/trip-planner/step-${targetStep}`);
   };
 
-  // Clean Budget Calculation
-  const transportCost =
-    (selectedTransport?.fareINR || 0) * plannerDraft.travellers * 2;
+  // Unified Running Budget Breakdown across Steps 1–4 & Final Bills
+  const onwardTransportBaseINR =
+    (selectedTransport?.fareINR || 0) * plannerDraft.travellers;
+  const returnTransportBaseINR = includeReturnTransport
+    ? (selectedReturnTransport?.fareINR || selectedTransport?.fareINR || 0) *
+      plannerDraft.travellers
+    : 0;
+  const transportCost = onwardTransportBaseINR + returnTransportBaseINR;
+  const transportTaxesINR = Math.round(transportCost * 0.05);
   const roomsNeeded = Math.max(1, Math.ceil(plannerDraft.travellers / 2));
   const hotelCost =
     (selectedHotelScore?.hotel.pricePerNightINR || 0) * nights * roomsNeeded;
+  const hotelTaxesINR = Math.round(hotelCost * 0.12);
+
   const attractionFeePerPerson = selectedAttractions.reduce(
     (s, a) => s + a.entryFeeINR,
     0
   );
-  const attractionEntryCost = attractionFeePerPerson * plannerDraft.travellers;
+  const activeAttractionCostINR =
+    step === 4
+      ? activeItinerary
+          .filter((i) => i.itemType === 'attraction')
+          .reduce((s, i) => s + i.estimatedCostINR * plannerDraft.travellers, 0)
+      : attractionFeePerPerson * plannerDraft.travellers;
+
+  const customStopsItems = activeItinerary.filter((i) => i.itemType === 'custom');
+  const customStopsCostINR = customStopsItems.reduce(
+    (s, i) => s + i.estimatedCostINR * plannerDraft.travellers,
+    0
+  );
+
   const localTransitCost =
     (selectedLocalTransport?.estimatedDailyCostINR || 0) * totalDays;
   const mealsCost = Math.round(totalDays * 500 * plannerDraft.travellers);
-  const totalEstimatedBudget =
+
+  const baseSubtotalINR =
     transportCost +
     hotelCost +
-    attractionEntryCost +
+    activeAttractionCostINR +
     localTransitCost +
-    mealsCost;
+    mealsCost +
+    customStopsCostINR;
+  const totalTaxesAndFeesINR = transportTaxesINR + hotelTaxesINR;
+  const totalEstimatedBudget = baseSubtotalINR + totalTaxesAndFeesINR;
+
+  const budgetBreakdown: TripBudgetBreakdown = {
+    travellers: plannerDraft.travellers,
+    nights,
+    roomsNeeded,
+    totalDays,
+    includeReturnTransport,
+    onwardTransportBaseINR,
+    returnTransportBaseINR,
+    transportBaseINR: transportCost,
+    transportTaxesINR,
+    hotelBaseINR: hotelCost,
+    hotelTaxesINR,
+    attractionEntryINR: activeAttractionCostINR,
+    localTransitINR: localTransitCost,
+    mealsINR: mealsCost,
+    customStopsINR: customStopsCostINR,
+    baseSubtotalINR,
+    totalTaxesAndFeesINR,
+    grandTotalINR: totalEstimatedBudget,
+    perPersonINR: Math.round(
+      totalEstimatedBudget / Math.max(1, plannerDraft.travellers)
+    ),
+  };
 
   const irctcPortalUrl = 'https://www.irctc.co.in/nget/train-search';
   const destRailInfo = CITY_RAIL_MAP[destination.id];
+  const fromRailInfo = CITY_RAIL_MAP[plannerDraft.fromCity.trim().toLowerCase()];
 
   const handleSavePlan = () => {
     saveTripPlan({
@@ -642,7 +797,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
       startDate: plannerDraft.startDate,
       endDate: plannerDraft.endDate,
       travellers: plannerDraft.travellers,
-      targetBudgetINR: plannerDraft.targetBudgetINR,
+      targetBudgetINR: totalEstimatedBudget,
       preferredTransportMode: plannerDraft.preferredTransportMode,
       selectedTransportId: selectedTransport?.id ?? null,
       selectedAttractionIds: plannerDraft.selectedAttractionIds,
@@ -655,7 +810,6 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
   };
 
   const handleBookTrip = () => {
-    const coreFare = transportCost + hotelCost;
     openBookingCheckout({
       bookingType: 'custom_trip',
       title: `Trip: ${plannerDraft.fromCity} → ${destination.name}`,
@@ -665,8 +819,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
       travelDate: plannerDraft.startDate,
       returnOrCheckoutDate: plannerDraft.endDate,
       travellersCount: plannerDraft.travellers,
-      baseFareINR: coreFare,
-      taxesAndFeesINR: Math.round(coreFare * 0.08),
+      baseFareINR: baseSubtotalINR,
+      taxesAndFeesINR: totalTaxesAndFeesINR,
     });
   };
 
@@ -706,6 +860,24 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
             );
           })}
         </nav>
+
+        {/* Live Running Trip Budget — Accumulates Across Steps 1–4 */}
+        <LiveTripBudgetBar
+          activeStep={step}
+          breakdown={budgetBreakdown}
+          selectedAttractionsCount={selectedAttractions.length}
+          customStopsCount={customStopsItems.length}
+          transportLabel={selectedTransport?.serviceCode}
+          returnTransportLabel={
+            selectedReturnTransport
+              ? `${selectedReturnTransport.mode === 'bus' ? 'Bus' : 'Train'} ${
+                  selectedReturnTransport.serviceCode
+                }`
+              : undefined
+          }
+          hotelLabel={selectedHotelScore?.hotel.name}
+          onJumpToStep={goToStep}
+        />
 
         {validationMsg && (
           <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs sm:text-sm font-medium text-rose-700">
@@ -807,149 +979,123 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
               </div>
             </div>
 
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updatePlannerDraft({ preferredTransportMode: 'train' })
-                    }
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
-                      plannerDraft.preferredTransportMode === 'train'
-                        ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                        : 'bg-[#f7f2e9] border border-[#b8924a]/35 text-[#2a1210] hover:bg-[#efe0cf]'
-                    }`}
-                  >
-                    <TrainFront className="h-4 w-4" />
-                    <span>
-                      Trains ({liveTrains.length > 0 ? liveTrains.length : '3'})
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updatePlannerDraft({ preferredTransportMode: 'bus' })
-                    }
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
-                      plannerDraft.preferredTransportMode === 'bus'
-                        ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                        : 'bg-[#f7f2e9] border border-[#b8924a]/35 text-[#2a1210] hover:bg-[#efe0cf]'
-                    }`}
-                  >
-                    <Bus className="h-4 w-4" />
-                    <span>Buses (3)</span>
-                  </button>
+            {/* Trip Type Switcher: Round-Trip (Separate Onward & Return Modes) vs One-Way */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#b8924a]/35 bg-[#fbf6ee] px-4 py-3">
+              <div>
+                <div className="text-xs font-bold text-[#2a1210]">
+                  Journey Type &amp; Transport Modes
                 </div>
-
-                <span className="text-xs font-medium text-[#15803D]">
-                  {plannerDraft.preferredTransportMode === 'train' && isLiveRail
-                    ? railProvider === 'railradar'
-                      ? 'Live RailRadar · IRCTC schedules'
-                      : railProvider === 'irctc-dev'
-                      ? 'Live IRCTC API schedules'
-                      : 'Live Indian Railways schedules'
-                    : roadMetrics
-                    ? `${roadMetrics.distanceKm} km highway route`
-                    : 'Sample schedules'}
-                </span>
+                <p className="text-[11px] text-[#6e5a52]">
+                  {includeReturnTransport
+                    ? 'Round-Trip: choose independent Train or Bus modes for Onward and Return journeys.'
+                    : 'One-Way: select transport for your departure journey only.'}
+                </p>
               </div>
-
-              {destRailInfo &&
-                !destRailInfo.hasDirectRail &&
-                plannerDraft.preferredTransportMode === 'train' && (
-                  <p className="text-xs font-medium text-[#7a1c1a]">
-                    Note: Trains arrive at nearby {destRailInfo.stationName}. For
-                    direct city drop, pick Buses.
-                  </p>
-                )}
-
-              {loadingRoutes ? (
-                <div className="py-8 flex items-center justify-center gap-2 text-sm text-[#6e5a52]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#7a1c1a]" />
-                  <span>Loading routes...</span>
-                </div>
-              ) : (
-                <div className="divide-y divide-[#b8924a]/25 rounded-2xl border border-[#b8924a]/40 bg-[#f7f2e9] overflow-hidden shadow-xs">
-                  {availableRoutes.map((route) => {
-                    const isSelected = selectedTransport?.id === route.id;
-                    return (
-                      <div
-                        key={route.id}
-                        className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                          isSelected ? 'bg-[#efe0cf]' : 'hover:bg-[#fbf6ee]'
-                        }`}
-                      >
-                        <div className="space-y-0.5">
-                          <div className="font-display text-sm sm:text-base font-bold text-[#2a1210]">
-                            {route.operatorName}{' '}
-                            <span className="text-xs font-normal text-[#6e5a52]">
-                              (#{route.serviceCode} · {route.travelClass})
-                            </span>
-                          </div>
-                          <div className="text-xs text-[#6e5a52]">
-                            {route.departureTime} → {route.arrivalTime} ·{' '}
-                            {route.durationLabel}
-                            {route.stopsLabel ? ` · ${route.stopsLabel}` : ''}
-                          </div>
-                          {route.mode === 'train' && route.dataSource === 'live_api' && (
-                            <div className="text-[11px] font-medium text-[#7a1c1a]/85">
-                              {route.fromCity} → {route.toCity}
-                            </div>
-                          )}
-                          <LiveTrainDetailsPanel
-                            route={route}
-                            travelDate={plannerDraft.startDate}
-                            compact
-                            onSelectClassFare={(travelClass, fareINR) =>
-                              setSelectedTrainClassOverride((prev) => ({
-                                ...prev,
-                                [route.id]: { travelClass, fareINR },
-                              }))
-                            }
-                          />
-                        </div>
-
-                        <div className="flex items-center gap-3 shrink-0">
-                          <div className="text-right">
-                            <span className="font-display text-base font-bold text-[#2a1210]">
-                              {formatINR(route.fareINR)}
-                            </span>
-                            {route.mode === 'train' && (
-                              <a
-                                href={irctcPortalUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="block text-[11px] font-semibold text-[#c7483b] hover:underline"
-                              >
-                                IRCTC ↗
-                              </a>
-                            )}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updatePlannerDraft({
-                                selectedTransportId: route.id,
-                                customItinerary: null,
-                              })
-                            }
-                            className={`rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer transition-colors ${
-                              isSelected
-                                ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                                : 'bg-[#fbf6ee] text-[#7a1c1a] border border-[#b8924a]/45 hover:bg-[#7a1c1a] hover:text-[#f7f2e9]'
-                            }`}
-                          >
-                            {isSelected ? 'Selected ✓' : 'Select'}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <div className="inline-flex rounded-xl bg-[#f3e3d6] border border-[#b8924a]/35 p-1 gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePlannerDraft({
+                      includeReturnTransport: true,
+                      customItinerary: null,
+                    })
+                  }
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                    includeReturnTransport
+                      ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                      : 'text-[#2a1210] hover:bg-[#efe0cf]'
+                  }`}
+                >
+                  Round-Trip
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updatePlannerDraft({
+                      includeReturnTransport: false,
+                      customItinerary: null,
+                    })
+                  }
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                    !includeReturnTransport
+                      ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                      : 'text-[#2a1210] hover:bg-[#efe0cf]'
+                  }`}
+                >
+                  One-Way
+                </button>
+              </div>
             </div>
+
+            <TransportLegPicker
+              legBadge="Leg 1 · Onward Journey"
+              routeTitle={`${plannerDraft.fromCity} → ${destination.name}`}
+              mode={plannerDraft.preferredTransportMode}
+              routes={availableRoutes}
+              liveTrainsCount={liveTrains.length}
+              isLiveRail={isLiveRail}
+              railProvider={railProvider}
+              roadMetrics={roadMetrics}
+              loading={loadingRoutes}
+              selectedRouteId={selectedTransport?.id ?? null}
+              travelDate={plannerDraft.startDate}
+              irctcPortalUrl={irctcPortalUrl}
+              railHubNotice={destRailInfo}
+              onChangeMode={(nextMode) =>
+                updatePlannerDraft({
+                  preferredTransportMode: nextMode,
+                  customItinerary: null,
+                })
+              }
+              onSelectRoute={(routeId) =>
+                updatePlannerDraft({
+                  selectedTransportId: routeId,
+                  customItinerary: null,
+                })
+              }
+              onSelectClassFare={(routeId, travelClass, fareINR) =>
+                setSelectedTrainClassOverride((prev) => ({
+                  ...prev,
+                  [routeId]: { travelClass, fareINR },
+                }))
+              }
+            />
+
+            {includeReturnTransport && (
+              <TransportLegPicker
+                legBadge="Leg 2 · Return Journey (Separate Mode)"
+                routeTitle={`${destination.name} → ${plannerDraft.fromCity}`}
+                mode={returnTransportMode}
+                routes={availableReturnRoutes}
+                liveTrainsCount={liveReturnTrains.length}
+                isLiveRail={isLiveReturnRail}
+                railProvider={returnRailProvider}
+                roadMetrics={roadMetrics}
+                loading={loadingRoutes}
+                selectedRouteId={selectedReturnTransport?.id ?? null}
+                travelDate={plannerDraft.endDate}
+                irctcPortalUrl={irctcPortalUrl}
+                railHubNotice={fromRailInfo}
+                onChangeMode={(nextMode) =>
+                  updatePlannerDraft({
+                    returnTransportMode: nextMode,
+                    customItinerary: null,
+                  })
+                }
+                onSelectRoute={(routeId) =>
+                  updatePlannerDraft({
+                    selectedReturnTransportId: routeId,
+                    customItinerary: null,
+                  })
+                }
+                onSelectClassFare={(routeId, travelClass, fareINR) =>
+                  setSelectedTrainClassOverride((prev) => ({
+                    ...prev,
+                    [routeId]: { travelClass, fareINR },
+                  }))
+                }
+              />
+            )}
 
             <div className="flex justify-end pt-2">
               <button
@@ -1395,10 +1541,14 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={handleBookTrip}
+                  onClick={() => {
+                    document
+                      .getElementById('confirm-ticket-panel')
+                      ?.scrollIntoView({ behavior: 'smooth' });
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#7a1c1a] px-4 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
                 >
-                  <span>Est. Total: {formatINR(totalEstimatedBudget)}</span>
+                  <span>Confirm Ticket &amp; Bills: {formatINR(totalEstimatedBudget)}</span>
                   <ArrowRight className="h-3.5 w-3.5 text-[#e0b860]" />
                 </button>
               </div>
@@ -1424,6 +1574,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   </button>
                 </div>
                 <div className="font-display text-base font-bold text-[#2a1210]">
+                  Onward ({selectedTransport?.mode.toUpperCase()}):{' '}
                   {selectedTransport?.operatorName}
                 </div>
                 <div className="text-xs text-[#6e5a52]">
@@ -1432,7 +1583,23 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   {selectedTransport?.durationLabel}) ·{' '}
                   {formatINR(selectedTransport?.fareINR || 0)}/person
                 </div>
-                {selectedTransport?.mode === 'train' && (
+                {includeReturnTransport && selectedReturnTransport && (
+                  <div className="pt-2 border-t border-[#b8924a]/25 space-y-0.5">
+                    <div className="font-display text-sm font-bold text-[#2a1210]">
+                      Return ({selectedReturnTransport.mode.toUpperCase()}):{' '}
+                      {selectedReturnTransport.operatorName}
+                    </div>
+                    <div className="text-xs text-[#6e5a52]">
+                      {selectedReturnTransport.departureTime} →{' '}
+                      {selectedReturnTransport.arrivalTime} (
+                      {selectedReturnTransport.durationLabel}) ·{' '}
+                      {formatINR(selectedReturnTransport.fareINR)}/person
+                    </div>
+                  </div>
+                )}
+                {(selectedTransport?.mode === 'train' ||
+                  (includeReturnTransport &&
+                    selectedReturnTransport?.mode === 'train')) && (
                   <a
                     href={irctcPortalUrl}
                     target="_blank"
@@ -1611,6 +1778,16 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   placeholder="Add your own place or cafe..."
                   className="stone-panel flex-1 min-w-[180px] rounded-xl px-3 py-2 text-xs"
                 />
+                <input
+                  type="number"
+                  min={0}
+                  step={50}
+                  value={customStopCost}
+                  onChange={(e) => setCustomStopCost(e.target.value)}
+                  placeholder="Cost ₹/person"
+                  aria-label="Estimated cost per person in INR"
+                  className="stone-panel w-28 rounded-xl px-3 py-2 text-xs"
+                />
                 <button
                   type="submit"
                   className="inline-flex items-center gap-1 rounded-xl bg-[#7a1c1a] px-3.5 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
@@ -1679,6 +1856,33 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 </div>
               </div>
             </div>
+
+            <FinalTicketAndBillsSection
+              fromCity={plannerDraft.fromCity}
+              destination={destination}
+              startDate={plannerDraft.startDate}
+              endDate={plannerDraft.endDate}
+              transport={selectedTransport}
+              returnTransport={selectedReturnTransport}
+              returnMode={returnTransportMode}
+              hotel={selectedHotelScore?.hotel || null}
+              selectedAttractions={selectedAttractions}
+              activeItinerary={activeItinerary}
+              localTransport={selectedLocalTransport}
+              breakdown={budgetBreakdown}
+              irctcPortalUrl={irctcPortalUrl}
+              onToggleReturnTransport={(includeReturn) =>
+                updatePlannerDraft({ includeReturnTransport: includeReturn })
+              }
+              onChangeReturnMode={(nextMode) =>
+                updatePlannerDraft({
+                  returnTransportMode: nextMode,
+                  customItinerary: null,
+                })
+              }
+              onJumpToTransportStep={() => goToStep(1)}
+              onOpenFullModalCheckout={handleBookTrip}
+            />
           </div>
         )}
       </div>

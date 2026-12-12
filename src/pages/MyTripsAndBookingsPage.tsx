@@ -233,6 +233,13 @@ export const MyTripsAndBookingsPage: React.FC = () => {
                         {formatINR(bk.totalAmountINR)}
                       </div>
                       <div className="text-[11px] text-[#6e5a52]">
+                        Base {formatINR(bk.baseFareINR)} + Taxes{' '}
+                        {formatINR(bk.taxesAndFeesINR)}
+                        {bk.discountINR > 0
+                          ? ` - ${formatINR(bk.discountINR)}`
+                          : ''}
+                      </div>
+                      <div className="text-[11px] text-[#6e5a52]">
                         {bk.paymentMethodPlaceholder}
                       </div>
                     </div>

@@ -197,6 +197,8 @@ export const travelService = {
     startDate: string;
     endDate: string;
     transport: TransportRoute | null;
+    returnTransport?: TransportRoute | null;
+    includeReturnTransport?: boolean;
     attractions: Attraction[];
     hotel: Hotel | null;
     restaurants: Restaurant[];
@@ -281,18 +283,31 @@ export const travelService = {
     });
 
     // Departure note on final day
-    items.push({
-      id: `itin-depart-${Date.now()}`,
-      dayNumber: totalDays,
-      slot: 'Evening',
-      title: `Return journey from ${input.destination.name} to ${input.fromCity}`,
-      itemType: 'transit',
-      durationLabel: input.transport ? input.transport.durationLabel : 'Return',
-      estimatedCostINR: 0,
-      notes: input.localTransport
-        ? `Local travel used: ${input.localTransport.mode}. Pack memories & check out cleanly.`
-        : 'Head back to central station / bus terminus.',
-    });
+    if (input.includeReturnTransport !== false) {
+      items.push({
+        id: `itin-depart-${Date.now()}`,
+        dayNumber: totalDays,
+        slot: 'Evening',
+        title: input.returnTransport
+          ? `Return from ${input.destination.name} to ${input.fromCity} via ${input.returnTransport.operatorName} (${input.returnTransport.travelClass})`
+          : `Return journey from ${input.destination.name} to ${input.fromCity}`,
+        itemType: 'transit',
+        durationLabel:
+          input.returnTransport?.durationLabel ||
+          input.transport?.durationLabel ||
+          'Return',
+        estimatedCostINR: 0,
+        notes: input.returnTransport
+          ? `${input.returnTransport.mode.toUpperCase()} ${input.returnTransport.departureTime} → ${input.returnTransport.arrivalTime}. ${
+              input.localTransport
+                ? `Local travel used: ${input.localTransport.mode}.`
+                : ''
+            }`
+          : input.localTransport
+          ? `Local travel used: ${input.localTransport.mode}. Pack memories & check out cleanly.`
+          : 'Head back to central station / bus terminus.',
+      });
+    }
 
     const slotRank = { Morning: 1, Afternoon: 2, Evening: 3 };
     return items.sort((a, b) =>

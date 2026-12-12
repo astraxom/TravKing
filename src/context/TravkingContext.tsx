@@ -41,7 +41,10 @@ export interface PlannerDraft {
   travellers: number;
   targetBudgetINR: number;
   preferredTransportMode: 'bus' | 'train';
+  includeReturnTransport?: boolean;
+  returnTransportMode?: 'bus' | 'train';
   selectedTransportId: string | null;
+  selectedReturnTransportId?: string | null;
   selectedAttractionIds: string[];
   customAttractions?: Attraction[];
   customHotels?: Hotel[];
@@ -108,7 +111,10 @@ const INITIAL_DRAFT: PlannerDraft = {
   travellers: 2,
   targetBudgetINR: 12000,
   preferredTransportMode: 'train',
+  includeReturnTransport: true,
+  returnTransportMode: 'train',
   selectedTransportId: 'train-mysore-1',
+  selectedReturnTransportId: null,
   selectedAttractionIds: ['mys-palace', 'mys-chamundi', 'mys-devaraja'],
   customAttractions: [],
   customHotels: [],
