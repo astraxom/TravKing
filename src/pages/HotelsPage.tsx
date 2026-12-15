@@ -1,19 +1,27 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Building2,
   Check,
   Columns,
   Filter,
+  Loader2,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { HotelCard } from '../components/cards/HotelCard';
 import { PrototypeBanner } from '../components/common/DataSourceNotice';
+import {
+  CitySelectionPayload,
+  GoogleCityAutocompleteInput,
+} from '../components/common/GoogleCityAutocompleteInput';
+import { OyoRedirectPanel } from '../components/common/OyoRedirectPanel';
 import { useTravking } from '../context/TravkingContext';
 import { DESTINATIONS } from '../data/destinations';
+import { resolveCitySelectionToDestination } from '../services/googlePlacesApi';
+import { searchHotels } from '../services/hotelSearchService';
 import { travelService } from '../services/travelService';
-import { HotelFacility, PropertyType } from '../types/travel';
+import { Destination, Hotel, HotelFacility, PropertyType } from '../types/travel';
 import { formatINR, getDaysBetween } from '../utils/geoAndFormat';
 
 const ALL_FACILITIES: HotelFacility[] = [
@@ -45,6 +53,19 @@ export const HotelsPage: React.FC = () => {
   const nights = Math.max(1, getDaysBetween(checkIn, checkOut));
 
   const [destinationId, setDestinationId] = useState(initialDest);
+  const [citySearchText, setCitySearchText] = useState('');
+  const [customCityDest, setCustomCityDest] = useState<Destination | null>(
+    null
+  );
+  const [googleHotelsByDest, setGoogleHotelsByDest] = useState<
+    Record<string, Hotel[]>
+  >({});
+  const [loadingGoogleHotels, setLoadingGoogleHotels] = useState(false);
+  const [oyoOnlyFilter, setOyoOnlyFilter] = useState(false);
+  const [selectedHotelId, setSelectedHotelId] = useState<string | null>(
+    plannerDraft.selectedHotelId
+  );
+  const [visibleLimit, setVisibleLimit] = useState(14);
   const [maxPrice, setMaxPrice] = useState(8500);
   const [minStars, setMinStars] = useState<number>(0);
   const [minGuestScore, setMinGuestScore] = useState<number>(0);
@@ -58,6 +79,69 @@ export const HotelsPage: React.FC = () => {
     'proximity'
   );
   const [compareIds, setCompareIds] = useState<string[]>([]);
+
+  const { updatePlannerDraft, showToast } = useTravking();
+
+  useEffect(() => {
+    const targetDest =
+      customCityDest && customCityDest.id === destinationId
+        ? customCityDest
+        : destinationId === 'All'
+        ? plannerDraft.customDestination ||
+          DESTINATIONS.find((d) => d.id === plannerDraft.destinationId) ||
+          DESTINATIONS[0]
+        : DESTINATIONS.find((d) => d.id === destinationId) || DESTINATIONS[0];
+
+    const alreadyLoaded = (plannerDraft.customHotels || []).some(
+      (h) => h.destinationId === targetDest.id && h.dataSource === 'live_api'
+    );
+    if (alreadyLoaded) {
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingGoogleHotels(true);
+    searchHotels({
+      city: targetDest.name,
+      destinationId: targetDest.id,
+      checkIn,
+      checkOut,
+      guests: plannerDraft.travellers,
+    }).then((result) => {
+      if (cancelled) return;
+      const hotels = result.mergedHotels;
+      if (hotels.length > 0) {
+        setGoogleHotelsByDest((prev) => ({ ...prev, [targetDest.id]: hotels }));
+        updatePlannerDraft({
+          customHotels: hotels,
+        });
+      }
+      setLoadingGoogleHotels(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    destinationId,
+    customCityDest,
+    plannerDraft.destinationId,
+    plannerDraft.customDestination,
+    plannerDraft.customHotels,
+    plannerDraft.travellers,
+    checkIn,
+    checkOut,
+    updatePlannerDraft,
+  ]);
+
+  const handleSelectGoogleCity = async (sel: CitySelectionPayload) => {
+    setCitySearchText(sel.cityName);
+    const resolved = await resolveCitySelectionToDestination(
+      sel.cityName,
+      sel.placeId
+    );
+    setCustomCityDest(resolved);
+    setDestinationId(resolved.id);
+  };
 
   const toggleFacility = (fac: HotelFacility) => {
     setSelectedFacilities((prev) =>
@@ -80,9 +164,15 @@ export const HotelsPage: React.FC = () => {
   };
 
   const scoredHotels = useMemo(() => {
+    const overrides = plannerDraft.hotelPriceOverrides || {};
     const destIds =
       destinationId === 'All'
-        ? DESTINATIONS.map((d) => d.id)
+        ? Array.from(
+            new Set([
+              ...(plannerDraft.destinationId ? [plannerDraft.destinationId] : []),
+              ...DESTINATIONS.map((d) => d.id),
+            ])
+          )
         : [destinationId];
 
     const allScored = destIds.flatMap((dId) => {
@@ -90,10 +180,35 @@ export const HotelsPage: React.FC = () => {
         dId === plannerDraft.destinationId
           ? plannerDraft.selectedAttractionIds
           : [];
-      return travelService.getRecommendedHotels(dId, activeAttrIds);
+      const customForDest =
+        googleHotelsByDest[dId] ||
+        (dId === plannerDraft.destinationId
+          ? plannerDraft.customHotels || []
+          : []);
+      return travelService.getRecommendedHotels(
+        dId,
+        activeAttrIds,
+        [],
+        customForDest
+      );
+    }).map((item) => {
+      const override = overrides[item.hotel.id];
+      if (typeof override === 'number' && override > 0) {
+        return {
+          ...item,
+          hotel: {
+            ...item.hotel,
+            pricePerNightINR: override,
+            priceSource: 'user_synced' as const,
+            priceRangeLabel: 'Synced with OYO Official ✓',
+          },
+        };
+      }
+      return item;
     });
 
     const filtered = allScored.filter(({ hotel }) => {
+      if (oyoOnlyFilter && !hotel.isOyoTarget) return false;
       if (hotel.pricePerNightINR > maxPrice) return false;
       if (minStars > 0 && hotel.starRating < minStars) return false;
       if (minGuestScore > 0 && hotel.guestScore < minGuestScore) return false;
@@ -113,12 +228,15 @@ export const HotelsPage: React.FC = () => {
     });
 
     return filtered.sort((a, b) => {
+      const aOyo = a.hotel.isOyoTarget ? 2 : a.hotel.dataSource === 'live_api' ? 1 : 0;
+      const bOyo = b.hotel.isOyoTarget ? 2 : b.hotel.dataSource === 'live_api' ? 1 : 0;
       if (sortBy === 'price_asc') {
         return a.hotel.pricePerNightINR - b.hotel.pricePerNightINR;
       }
       if (sortBy === 'rating') {
         return b.hotel.guestScore - a.hotel.guestScore;
       }
+      if (aOyo !== bOyo) return bOyo - aOyo;
       return a.avgDistanceKm - b.avgDistanceKm;
     });
   }, [
@@ -128,7 +246,11 @@ export const HotelsPage: React.FC = () => {
     minGuestScore,
     selectedPropertyTypes,
     selectedFacilities,
+    oyoOnlyFilter,
     sortBy,
+    googleHotelsByDest,
+    plannerDraft.customHotels,
+    plannerDraft.hotelPriceOverrides,
     plannerDraft.destinationId,
     plannerDraft.selectedAttractionIds,
   ]);
@@ -141,6 +263,9 @@ export const HotelsPage: React.FC = () => {
 
   const resetFilters = () => {
     setDestinationId('All');
+    setCitySearchText('');
+    setCustomCityDest(null);
+    setOyoOnlyFilter(false);
     setMaxPrice(8500);
     setMinStars(0);
     setMinGuestScore(0);
@@ -204,23 +329,54 @@ export const HotelsPage: React.FC = () => {
               </button>
             </div>
 
-            {/* Location */}
-            <div>
-              <label className="block text-xs font-semibold text-[#6e5a52] mb-1.5">
-                Location / City
+            {/* Google City Search + Location */}
+            <div className="space-y-2.5">
+              <GoogleCityAutocompleteInput
+                id="hotels-google-city"
+                label="Search City (Google Maps)"
+                mode="destination"
+                value={citySearchText}
+                placeholder="Any Indian city for OYO..."
+                inputClassName="stone-panel w-full rounded-xl py-2 text-xs font-semibold text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                onChangeText={setCitySearchText}
+                onSelectCity={handleSelectGoogleCity}
+              />
+
+              <div>
+                <label className="block text-xs font-semibold text-[#6e5a52] mb-1.5">
+                  Location / Curated City
+                </label>
+                <select
+                  value={destinationId}
+                  onChange={(e) => {
+                    setDestinationId(e.target.value);
+                    setCustomCityDest(null);
+                  }}
+                  className="stone-panel w-full rounded-xl px-3 py-2 text-xs font-semibold text-[#2a1210]"
+                >
+                  <option value="All">All Destinations + Google Maps</option>
+                  {customCityDest && (
+                    <option value={customCityDest.id}>
+                      {customCityDest.name} (Google Maps)
+                    </option>
+                  )}
+                  {DESTINATIONS.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.state})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <label className="flex items-center gap-2 rounded-xl bg-[#efe0cf] border border-[#b8924a]/40 px-3 py-2 text-xs font-bold text-[#7a1c1a] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={oyoOnlyFilter}
+                  onChange={(e) => setOyoOnlyFilter(e.target.checked)}
+                  className="accent-[#c7483b]"
+                />
+                <span>Target OYO Hotels Only</span>
               </label>
-              <select
-                value={destinationId}
-                onChange={(e) => setDestinationId(e.target.value)}
-                className="stone-panel w-full rounded-xl px-3 py-2 text-xs font-semibold text-[#2a1210]"
-              >
-                <option value="All">All 10 Destinations</option>
-                {DESTINATIONS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.state})
-                  </option>
-                ))}
-              </select>
             </div>
 
             {/* Budget Slider */}
@@ -402,12 +558,17 @@ export const HotelsPage: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-center justify-between text-xs text-[#6e5a52]">
-              <span>
-                Showing <strong>{scoredHotels.length}</strong> properties (
-                {nights} night{nights > 1 ? 's' : ''} window)
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6e5a52]">
+              <span className="inline-flex items-center gap-2">
+                {loadingGoogleHotels && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#c7483b]" />
+                )}
+                <span>
+                  Showing <strong>{scoredHotels.length}</strong> properties (
+                  {nights} night{nights > 1 ? 's' : ''} window · Google Maps &amp; OYO targeted)
+                </span>
               </span>
-              <span>Click “Compare” on cards to compare side-by-side</span>
+              <span>Select any hotel to open it on OYO Official</span>
             </div>
 
             {scoredHotels.length === 0 ? (
@@ -424,14 +585,26 @@ export const HotelsPage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {scoredHotels.map((item) => {
-                  const dest = DESTINATIONS.find(
-                    (d) => d.id === item.hotel.destinationId
-                  );
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {scoredHotels.slice(0, visibleLimit).map((item) => {
+                  const dest =
+                    DESTINATIONS.find(
+                      (d) => d.id === item.hotel.destinationId
+                    ) ||
+                    (customCityDest?.id === item.hotel.destinationId
+                      ? customCityDest
+                      : undefined) ||
+                    (plannerDraft.customDestination?.id ===
+                    item.hotel.destinationId
+                      ? plannerDraft.customDestination
+                      : undefined);
                   const isComparing = compareIds.includes(item.hotel.id);
+                  const isSelected = selectedHotelId === item.hotel.id;
+                  const cityName =
+                    dest?.name || item.hotel.neighbourhood || 'India';
                   return (
-                    <div key={item.hotel.id} className="space-y-1.5">
+                    <div key={item.hotel.id} className="space-y-2">
                       <HotelCard
                         hotel={item.hotel}
                         avgDistanceKm={item.avgDistanceKm}
@@ -443,7 +616,47 @@ export const HotelsPage: React.FC = () => {
                         connectivityLabel={item.connectivityRating}
                         destinationName={dest?.name}
                         nights={nights}
+                        isSelectedForTrip={isSelected}
+                        selectButtonLabel="Select for OYO"
+                        onSelectForTrip={() => {
+                          setSelectedHotelId(item.hotel.id);
+                          updatePlannerDraft({
+                            selectedHotelId: item.hotel.id,
+                            ...(item.hotel.dataSource === 'live_api'
+                              ? {
+                                  customHotels: [
+                                    item.hotel,
+                                    ...(plannerDraft.customHotels || []).filter(
+                                      (h) => h.id !== item.hotel.id
+                                    ),
+                                  ],
+                                }
+                              : {}),
+                          });
+                          showToast(`Selected ${item.hotel.name}`);
+                        }}
                       />
+                      {isSelected && (
+                        <OyoRedirectPanel
+                          hotel={item.hotel}
+                          cityName={cityName}
+                          checkInDate={checkIn}
+                          checkOutDate={checkOut}
+                          travellers={plannerDraft.travellers}
+                          compact
+                          onSyncPrice={(nextPrice) => {
+                            updatePlannerDraft({
+                              hotelPriceOverrides: {
+                                ...(plannerDraft.hotelPriceOverrides || {}),
+                                [item.hotel.id]: nextPrice,
+                              },
+                            });
+                            showToast(
+                              `Synced ${item.hotel.name} rate to ${formatINR(nextPrice)}/night!`
+                            );
+                          }}
+                        />
+                      )}
                       <button
                         type="button"
                         onClick={() => toggleCompare(item.hotel.id)}
@@ -462,6 +675,18 @@ export const HotelsPage: React.FC = () => {
                   );
                 })}
               </div>
+              {scoredHotels.length > visibleLimit && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleLimit((prev) => prev + 14)}
+                    className="rounded-xl border border-[#b8924a]/50 bg-[#f7f2e9] px-5 py-2.5 text-xs font-bold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                  >
+                    Show More Hotels ({scoredHotels.length - visibleLimit} remaining)
+                  </button>
+                </div>
+              )}
+              </>
             )}
 
             <PrototypeBanner />

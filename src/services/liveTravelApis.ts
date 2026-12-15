@@ -950,6 +950,7 @@ export async function fetchLiveTrains(
             arrivalTime: t.arrival || '12:00',
             durationLabel: formatIrctcDuration(t.durationStr, t.durationMin),
             travelClass: inferIrctcTravelClass(t.trainType, t.classes),
+            availableClasses: Array.isArray(t.classes) ? t.classes : undefined,
             fareINR,
             stopsLabel: stopParts.join(' · ') || 'Indian Railways',
             amenities: [

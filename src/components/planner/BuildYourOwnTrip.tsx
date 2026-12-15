@@ -30,11 +30,15 @@ import {
 } from '../common/GoogleCityAutocompleteInput';
 import {
   fetchGoogleDestinationAttractions,
-  fetchGoogleDestinationHotels,
   getGooglePlaceDetails,
   matchCuratedDestination,
   resolveCitySelectionToDestination,
+  searchMoreGoogleHotels,
 } from '../../services/googlePlacesApi';
+import {
+  hotelProvider,
+  searchHotels,
+} from '../../services/hotelSearchService';
 import {
   CITY_RAIL_MAP,
   LiveOsmHotel,
@@ -47,15 +51,26 @@ import {
   scaleSampleRoutesWithDistance,
 } from '../../services/liveTravelApis';
 import { travelService } from '../../services/travelService';
-import { Attraction, Hotel, ItineraryItem, TransportRoute } from '../../types/travel';
+import {
+  Attraction,
+  Hotel,
+  ItineraryItem,
+  LiveHotelOffer,
+  TransportRoute,
+} from '../../types/travel';
 import { FinalTicketAndBillsSection } from './FinalTicketAndBillsSection';
 import { LiveTripBudgetBar, TripBudgetBreakdown } from './LiveTripBudgetBar';
 import { TransportLegPicker } from './TransportLegPicker';
+import { OyoRedirectPanel } from '../common/OyoRedirectPanel';
 import {
   calculateDistanceKm,
   formatINR,
   getDaysBetween,
 } from '../../utils/geoAndFormat';
+import {
+  buildIrctcConfirmationHandoff,
+  buildOyoOfficialUrl,
+} from '../../utils/partnerLinks';
 
 interface BuildYourOwnTripProps {
   standalonePage?: boolean;
@@ -89,10 +104,26 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
   const [returnRailProvider, setReturnRailProvider] = useState<
     'railradar' | 'irctc-dev' | 'loko' | null
   >(null);
-  const [selectedTrainClassOverride, setSelectedTrainClassOverride] = useState<
-    Record<string, { travelClass: string; fareINR: number }>
-  >({});
+  const selectedTrainClassOverride =
+    plannerDraft.selectedTrainClassOverrides || {};
+  const setTrainClassOverride = (
+    routeId: string,
+    travelClass: string,
+    fareINR: number
+  ) => {
+    updatePlannerDraft({
+      selectedTrainClassOverrides: {
+        ...(plannerDraft.selectedTrainClassOverrides || {}),
+        [routeId]: { travelClass, fareINR },
+      },
+    });
+  };
   const [roadMetrics, setRoadMetrics] = useState<LiveRoadMetrics | null>(null);
+  const [hotelScopeFilter, setHotelScopeFilter] = useState<'all' | 'oyo'>('all');
+  const [hotelSearchQuery, setHotelSearchQuery] = useState('');
+  const [searchingMoreHotels, setSearchingMoreHotels] = useState(false);
+  const [visibleHotelLimit, setVisibleHotelLimit] = useState(12);
+  const [liveSupplierOffers, setLiveSupplierOffers] = useState<LiveHotelOffer[]>([]);
 
   // Step 2: Attraction Price Filter + Google Places Attractions
   const [priceFilter, setPriceFilter] = useState<'all' | 'free' | 'paid'>('all');
@@ -187,7 +218,6 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
         setLiveReturnTrains(returnRailRes.trains);
         setIsLiveReturnRail(returnRailRes.isLive);
         setReturnRailProvider(returnRailRes.provider || null);
-        setSelectedTrainClassOverride({});
         setRoadMetrics(roadRes);
         setLoadingRoutes(false);
       });
@@ -214,13 +244,22 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
       fetchLiveWeather(destination.coordinates),
       fetchLiveOsmHotels(destination.coordinates),
       fetchGoogleDestinationAttractions(destination.name, destination.id),
-      fetchGoogleDestinationHotels(destination.name, destination.id),
-    ]).then(([weather, hotels, gAttrs, gHotels]) => {
+      searchHotels({
+        city: destination.name,
+        destinationId: destination.id,
+        checkIn: plannerDraft.startDate,
+        checkOut: plannerDraft.endDate,
+        guests: plannerDraft.travellers,
+      }),
+    ]).then(([weather, hotels, gAttrs, hotelSearchResult]) => {
       if (cancelled) return;
+      const gHotels = hotelSearchResult.mergedHotels;
       setWeatherDays(weather);
       setOsmHotels(hotels);
       setGoogleAttractions(gAttrs);
       setGoogleHotels(gHotels);
+      setLiveSupplierOffers(hotelSearchResult.liveOffers);
+      setVisibleHotelLimit(12);
       setLoadingGoogleAttractions(false);
 
       const builtInCount = travelService.getAttractionsByDestination(
@@ -234,14 +273,23 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
               ? plannerDraft.selectedAttractionIds
               : defaultGIds,
           customAttractions: gAttrs,
-          customHotels: gHotels,
+          ...(gHotels.length > 0 ? { customHotels: gHotels } : {}),
         });
+      } else if (gHotels.length > 0) {
+        updatePlannerDraft({ customHotels: gHotels });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [destination.id, destination.name, destination.coordinates]);
+  }, [
+    destination.id,
+    destination.name,
+    destination.coordinates,
+    plannerDraft.startDate,
+    plannerDraft.endDate,
+    plannerDraft.travellers,
+  ]);
 
   const availableRoutes = useMemo(() => {
     const sampleModeRoutes = travelService.searchTransportRoutes({
@@ -252,10 +300,11 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
     });
 
     if (plannerDraft.preferredTransportMode === 'train') {
-      if (liveTrains.length === 0) {
-        return scaleSampleRoutesWithDistance(sampleModeRoutes, roadMetrics);
-      }
-      return liveTrains.map((t) =>
+      const baseTrains =
+        liveTrains.length === 0
+          ? scaleSampleRoutesWithDistance(sampleModeRoutes, roadMetrics)
+          : liveTrains;
+      return baseTrains.map((t) =>
         selectedTrainClassOverride[t.id]
           ? { ...t, ...selectedTrainClassOverride[t.id] }
           : t
@@ -294,10 +343,11 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
       .map((r) => ({ ...r, id: `ret-${r.id}` }));
 
     if (returnTransportMode === 'train') {
-      if (liveReturnTrains.length === 0) {
-        return scaleSampleRoutesWithDistance(sampleReturnRoutes, roadMetrics);
-      }
-      return liveReturnTrains.map((t) =>
+      const baseReturnTrains =
+        liveReturnTrains.length === 0
+          ? scaleSampleRoutesWithDistance(sampleReturnRoutes, roadMetrics)
+          : liveReturnTrains;
+      return baseReturnTrains.map((t) =>
         selectedTrainClassOverride[t.id]
           ? { ...t, ...selectedTrainClassOverride[t.id] }
           : t
@@ -386,22 +436,144 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
     [attractions, plannerDraft.selectedAttractionIds]
   );
 
-  const recommendedHotels = useMemo(
-    () =>
-      travelService.getRecommendedHotels(
-        destination.id,
-        plannerDraft.selectedAttractionIds,
-        attractions,
-        googleHotels.length > 0 ? googleHotels : plannerDraft.customHotels || []
-      ),
-    [
+  const recommendedHotels = useMemo(() => {
+    const overrides = plannerDraft.hotelPriceOverrides || {};
+    const combinedCustom: Hotel[] = [];
+    const seenIds = new Set<string>();
+    [...googleHotels, ...(plannerDraft.customHotels || [])].forEach((h) => {
+      if (!seenIds.has(h.id)) {
+        seenIds.add(h.id);
+        combinedCustom.push(h);
+      }
+    });
+
+    const raw = travelService.getRecommendedHotels(
       destination.id,
       plannerDraft.selectedAttractionIds,
       attractions,
-      googleHotels,
-      plannerDraft.customHotels,
-    ]
+      combinedCustom
+    );
+
+    const applied = raw.map((item) => {
+      const override = overrides[item.hotel.id];
+      if (typeof override === 'number' && override > 0) {
+        return {
+          ...item,
+          hotel: {
+            ...item.hotel,
+            pricePerNightINR: override,
+            priceType: 'LIVE' as const,
+            supplierProvider: 'User Synced (OYO Official)',
+            priceSource: 'user_synced' as const,
+            priceRangeLabel: 'Synced with OYO Official ✓',
+          },
+        };
+      }
+      if (liveSupplierOffers.length > 0 && item.hotel.priceType !== 'LIVE') {
+        const lowerName = item.hotel.name.toLowerCase();
+        const matched = liveSupplierOffers.find((r) => {
+          const rName = r.name.toLowerCase();
+          return (
+            rName === lowerName ||
+            rName.includes(lowerName) ||
+            lowerName.includes(rName)
+          );
+        });
+        if (matched) {
+          return {
+            ...item,
+            hotel: {
+              ...item.hotel,
+              pricePerNightINR: matched.pricePerNightINR,
+              priceType: 'LIVE' as const,
+              supplierProvider: matched.provider,
+              liveBookingUrl: matched.bookingUrl,
+              priceSource: 'live_google_hotels' as const,
+              priceRangeLabel: `LIVE via ${matched.provider} (${plannerDraft.startDate})`,
+            },
+          };
+        }
+      }
+      return {
+        ...item,
+        hotel: {
+          ...item.hotel,
+          priceType: item.hotel.priceType || ('ESTIMATED' as const),
+          estimatedPrice:
+            item.hotel.estimatedPrice ?? item.hotel.pricePerNightINR,
+        },
+      };
+    });
+
+    // Prioritize Google Maps OYO targets and Google Maps hotels first while keeping proximity sort within each group
+    return [...applied].sort((a, b) => {
+      const aOyo = a.hotel.isOyoTarget ? 2 : a.hotel.dataSource === 'live_api' ? 1 : 0;
+      const bOyo = b.hotel.isOyoTarget ? 2 : b.hotel.dataSource === 'live_api' ? 1 : 0;
+      if (aOyo !== bOyo) return bOyo - aOyo;
+      return a.avgDistanceKm - b.avgDistanceKm;
+    });
+  }, [
+    destination.id,
+    plannerDraft.selectedAttractionIds,
+    plannerDraft.startDate,
+    attractions,
+    googleHotels,
+    plannerDraft.customHotels,
+    plannerDraft.hotelPriceOverrides,
+    liveSupplierOffers,
+  ]);
+
+  const handleSyncHotelPrice = (hotelId: string, pricePerNightINR: number) => {
+    updatePlannerDraft({
+      hotelPriceOverrides: {
+        ...(plannerDraft.hotelPriceOverrides || {}),
+        [hotelId]: pricePerNightINR,
+      },
+    });
+    showToast(`Updated hotel tariff to ${formatINR(pricePerNightINR)}/night!`);
+  };
+
+  const handleSearchMoreHotels = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!hotelSearchQuery.trim() || searchingMoreHotels) return;
+    setSearchingMoreHotels(true);
+    const found = await searchMoreGoogleHotels(
+      destination.name,
+      destination.id,
+      hotelSearchQuery.trim()
+    );
+    if (found.length > 0) {
+      const merged = [...found, ...(plannerDraft.customHotels || [])];
+      updatePlannerDraft({ customHotels: merged });
+      setGoogleHotels((prev) => {
+        const seen = new Set(prev.map((h) => h.id));
+        return [...prev, ...found.filter((f) => !seen.has(f.id))];
+      });
+      showToast(`Added ${found.length} more Google Maps hotels near "${hotelSearchQuery.trim()}"!`);
+    } else {
+      showToast('No additional Google Maps hotels found for that query.');
+    }
+    setSearchingMoreHotels(false);
+  };
+
+  const oyoHotelsCount = useMemo(
+    () => recommendedHotels.filter((h) => h.hotel.isOyoTarget).length,
+    [recommendedHotels]
   );
+
+  const googleHotelsCount = useMemo(
+    () =>
+      recommendedHotels.filter((h) => h.hotel.dataSource === 'live_api').length,
+    [recommendedHotels]
+  );
+
+  const visibleRecommendedHotels = useMemo(() => {
+    if (hotelScopeFilter === 'oyo') {
+      const onlyOyo = recommendedHotels.filter((h) => h.hotel.isOyoTarget);
+      return onlyOyo.length > 0 ? onlyOyo : recommendedHotels;
+    }
+    return recommendedHotels;
+  }, [recommendedHotels, hotelScopeFilter]);
 
   const selectedHotelScore = useMemo(
     () =>
@@ -1039,8 +1211,10 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
               loading={loadingRoutes}
               selectedRouteId={selectedTransport?.id ?? null}
               travelDate={plannerDraft.startDate}
+              travellers={plannerDraft.travellers}
               irctcPortalUrl={irctcPortalUrl}
               railHubNotice={destRailInfo}
+              onNotify={showToast}
               onChangeMode={(nextMode) =>
                 updatePlannerDraft({
                   preferredTransportMode: nextMode,
@@ -1053,12 +1227,13 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   customItinerary: null,
                 })
               }
-              onSelectClassFare={(routeId, travelClass, fareINR) =>
-                setSelectedTrainClassOverride((prev) => ({
-                  ...prev,
-                  [routeId]: { travelClass, fareINR },
-                }))
-              }
+              onSelectClassFare={(routeId, travelClass, fareINR) => {
+                setTrainClassOverride(routeId, travelClass, fareINR);
+                updatePlannerDraft({
+                  selectedTransportId: routeId,
+                  customItinerary: null,
+                });
+              }}
             />
 
             {includeReturnTransport && (
@@ -1074,8 +1249,10 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 loading={loadingRoutes}
                 selectedRouteId={selectedReturnTransport?.id ?? null}
                 travelDate={plannerDraft.endDate}
+                travellers={plannerDraft.travellers}
                 irctcPortalUrl={irctcPortalUrl}
                 railHubNotice={fromRailInfo}
+                onNotify={showToast}
                 onChangeMode={(nextMode) =>
                   updatePlannerDraft({
                     returnTransportMode: nextMode,
@@ -1088,12 +1265,13 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                     customItinerary: null,
                   })
                 }
-                onSelectClassFare={(routeId, travelClass, fareINR) =>
-                  setSelectedTrainClassOverride((prev) => ({
-                    ...prev,
-                    [routeId]: { travelClass, fareINR },
-                  }))
-                }
+                onSelectClassFare={(routeId, travelClass, fareINR) => {
+                  setTrainClassOverride(routeId, travelClass, fareINR);
+                  updatePlannerDraft({
+                    selectedReturnTransportId: routeId,
+                    customItinerary: null,
+                  });
+                }}
               />
             )}
 
@@ -1341,116 +1519,258 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
            ============================================================ */}
         {step === 3 && (
           <div className="space-y-6">
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
-                Suggested Hotels Near Your Chosen Attractions
-              </h1>
-              <p className="text-sm text-[#6e5a52] mt-1">
-                Ranked by average distance and transit connectivity to:{' '}
-                <strong className="text-[#7a1c1a]">
-                  {selectedAttractions.map((a) => a.name).join(', ')}
-                </strong>
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+                  Suggested Hotels Near Your Chosen Attractions
+                </h1>
+                <p className="text-sm text-[#6e5a52] mt-1">
+                  Google Maps hotels targeting OYO, ranked by connectivity to:{' '}
+                  <strong className="text-[#7a1c1a]">
+                    {selectedAttractions.map((a) => a.name).join(', ')}
+                  </strong>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHotelScopeFilter('all')}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                    hotelScopeFilter === 'all'
+                      ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                      : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#2a1210]'
+                  }`}
+                >
+                  All Hotels ({recommendedHotels.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHotelScopeFilter('oyo')}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
+                    hotelScopeFilter === 'oyo'
+                      ? 'bg-[#c7483b] text-white'
+                      : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#7a1c1a]'
+                  }`}
+                >
+                  OYO Hotels Target ({oyoHotelsCount})
+                </button>
+                {googleHotelsCount > 0 && (
+                  <span className="rounded-xl bg-[#DCFCE7] border border-[#15803D]/25 px-3 py-1.5 text-[11px] font-semibold text-[#15803D]">
+                    {googleHotelsCount} Google Maps Live
+                  </span>
+                )}
+              </div>
             </div>
 
+            <form
+              onSubmit={handleSearchMoreHotels}
+              className="flex flex-col sm:flex-row gap-2 rounded-2xl border border-[#b8924a]/35 bg-[#f7f2e9] p-3"
+            >
+              <div className="relative flex-1">
+                <Search className="h-4 w-4 text-[#a8823c] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={hotelSearchQuery}
+                  onChange={(e) => setHotelSearchQuery(e.target.value)}
+                  placeholder={`Search more OYO or real hotels near an area in ${destination.name} (e.g. Railway Station, Gomti Nagar)...`}
+                  className="stone-panel w-full rounded-xl pl-9 pr-3 py-2 text-xs font-medium text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={searchingMoreHotels || !hotelSearchQuery.trim()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7a1c1a] px-4 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] disabled:opacity-50 cursor-pointer"
+              >
+                {searchingMoreHotels ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Search className="h-3.5 w-3.5" />
+                )}
+                <span>Load More Hotels</span>
+              </button>
+            </form>
+
+            {!hotelProvider.isConfigured() || liveSupplierOffers.length === 0 ? (
+              <div className="rounded-xl border border-[#b8924a]/40 bg-[#fbf6ee] px-3.5 py-2.5 text-xs text-[#6e5a52]">
+                <strong className="text-[#7a1c1a]">ESTIMATED Budget Mode:</strong>{' '}
+                Showing Google Maps verified properties with Travking estimated budgets (
+                <span className="font-semibold text-[#2a1210]">oyorooms.com</span>{' '}
+                blocks direct price scraping via Akamai, and no approved live hotel supplier API key is configured yet). Add{' '}
+                <code className="rounded bg-[#efe0cf] px-1 py-0.5 text-[11px] font-mono text-[#7a1c1a]">
+                  SERPAPI_API_KEY
+                </code>{' '}
+                for automatic <strong className="text-[#15803D]">LIVE</strong> supplier offers or click <strong className="text-[#2a1210]">Sync Cost to Budget</strong> after opening OYO.
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[#15803D]/30 bg-[#DCFCE7]/50 px-3.5 py-2.5 text-xs text-[#15803D]">
+                <strong>LIVE Supplier Offers Connected:</strong> Matched{' '}
+                {liveSupplierOffers.length} live check-in ({plannerDraft.startDate}) offers from{' '}
+                {liveSupplierOffers[0]?.provider}.
+              </div>
+            )}
+
             <div className="space-y-4">
-              {recommendedHotels.map((item, idx) => {
+              {visibleRecommendedHotels.slice(0, visibleHotelLimit).map((item, idx) => {
                 const isSelected =
                   selectedHotelScore?.hotel.id === item.hotel.id;
                 return (
-                  <div
-                    key={item.hotel.id}
-                    className={`rounded-2xl border p-4 sm:p-5 flex flex-col md:flex-row gap-4 transition-all ${
-                      isSelected
-                        ? 'border-[#7a1c1a] bg-[#efe0cf] ring-2 ring-[#7a1c1a]/20'
-                        : 'border-[#b8924a]/35 bg-[#f7f2e9] hover:border-[#7a1c1a]/60'
-                    }`}
-                  >
-                    <img
-                      src={item.hotel.image}
-                      alt={item.hotel.name}
-                      className="h-44 md:h-auto md:w-56 rounded-xl object-cover shrink-0 bg-[#f3e3d6]"
-                    />
+                  <div key={item.hotel.id} className="space-y-2.5">
+                    <div
+                      className={`rounded-2xl border p-4 sm:p-5 flex flex-col md:flex-row gap-4 transition-all ${
+                        isSelected
+                          ? 'border-[#7a1c1a] bg-[#efe0cf] ring-2 ring-[#7a1c1a]/20'
+                          : 'border-[#b8924a]/35 bg-[#f7f2e9] hover:border-[#7a1c1a]/60'
+                      }`}
+                    >
+                      <img
+                        src={item.hotel.image}
+                        alt={item.hotel.name}
+                        loading="lazy"
+                        onError={(e) => {
+                          if (!e.currentTarget.src.endsWith('/images/hotel-urban.jpg')) {
+                            e.currentTarget.src = '/images/hotel-urban.jpg';
+                          }
+                        }}
+                        className="h-44 md:h-auto md:w-56 rounded-xl object-cover shrink-0 bg-[#f3e3d6]"
+                      />
 
-                    <div className="flex-1 flex flex-col justify-between space-y-3">
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {idx === 0 && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#7a1c1a] px-2.5 py-0.5 text-[11px] font-semibold text-[#e0b860]">
-                                <BadgeCheck className="h-3.5 w-3.5" />
-                                Best Connectivity
+                      <div className="flex-1 flex flex-col justify-between space-y-3">
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {item.hotel.isOyoTarget && (
+                                <span className="rounded-full bg-[#c7483b] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                                  OYO Target · Google Maps
+                                </span>
+                              )}
+                              {!item.hotel.isOyoTarget &&
+                                item.hotel.dataSource === 'live_api' && (
+                                  <span className="rounded-full bg-[#efe0cf] border border-[#b8924a]/45 px-2.5 py-0.5 text-[11px] font-semibold text-[#7a1c1a]">
+                                    Google Maps Hotel
+                                  </span>
+                                )}
+                              {idx === 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#7a1c1a] px-2.5 py-0.5 text-[11px] font-semibold text-[#e0b860]">
+                                  <BadgeCheck className="h-3.5 w-3.5" />
+                                  Best Connectivity
+                                </span>
+                              )}
+                              <span className="rounded-full bg-[#DCFCE7] border border-[#15803D]/25 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
+                                {item.connectivityRating} · {item.avgDistanceKm}{' '}
+                                km avg
                               </span>
-                            )}
-                            <span className="rounded-full bg-[#DCFCE7] border border-[#15803D]/25 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
-                              {item.connectivityRating} · {item.avgDistanceKm}{' '}
-                              km avg
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2a1210]">
+                              <Star className="h-3.5 w-3.5 fill-current text-[#a8823c]" />
+                              {item.hotel.guestScore}/5 ({item.hotel.reviewCount})
                             </span>
                           </div>
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2a1210]">
-                            <Star className="h-3.5 w-3.5 fill-current text-[#a8823c]" />
-                            {item.hotel.guestScore}/5 ({item.hotel.reviewCount})
-                          </span>
+
+                          <div>
+                            <h2 className="font-display text-lg font-bold text-[#2a1210]">
+                              {item.hotel.name}
+                            </h2>
+                            <p className="text-xs text-[#6e5a52]">
+                              {item.hotel.neighbourhood} ·{' '}
+                              {item.hotel.connectivityNote}
+                            </p>
+                          </div>
+
+                          {/* Exact Distance to Each Chosen Attraction */}
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {item.perAttractionDistances.map((d) => (
+                              <span
+                                key={d.attractionId}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#fbf6ee] border border-[#b8924a]/35 px-2.5 py-1 text-[11px] text-[#2a1210]"
+                              >
+                                <Navigation className="h-3 w-3 text-[#c7483b]" />
+                                <span>{d.name}:</span>
+                                <strong className="text-[#7a1c1a]">
+                                  {d.distanceKm} km
+                                </strong>
+                              </span>
+                            ))}
+                          </div>
                         </div>
 
-                        <div>
-                          <h2 className="font-display text-lg font-bold text-[#2a1210]">
-                            {item.hotel.name}
-                          </h2>
-                          <p className="text-xs text-[#6e5a52]">
-                            {item.hotel.neighbourhood} ·{' '}
-                            {item.hotel.connectivityNote}
-                          </p>
-                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#b8924a]/25">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-display text-xl font-bold text-[#2a1210]">
+                                {formatINR(item.hotel.pricePerNightINR)}
+                              </span>
+                              <span className="text-xs text-[#6e5a52]">
+                                / night ({item.hotel.propertyType})
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                  item.hotel.priceType === 'LIVE'
+                                    ? 'bg-[#DCFCE7] text-[#15803D] border border-[#15803D]/30'
+                                    : 'bg-[#efe0cf] text-[#7a1c1a] border border-[#b8924a]/40'
+                                }`}
+                              >
+                                {item.hotel.priceType === 'LIVE'
+                                  ? `LIVE${item.hotel.supplierProvider ? ` · ${item.hotel.supplierProvider}` : ''}`
+                                  : 'ESTIMATED'}
+                              </span>
+                            </div>
+                            {item.hotel.priceRangeLabel && (
+                              <div className="text-[11px] font-medium text-[#6e5a52] mt-0.5">
+                                {item.hotel.priceRangeLabel}
+                              </div>
+                            )}
+                          </div>
 
-                        {/* Exact Distance to Each Chosen Attraction */}
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {item.perAttractionDistances.map((d) => (
-                            <span
-                              key={d.attractionId}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#fbf6ee] border border-[#b8924a]/35 px-2.5 py-1 text-[11px] text-[#2a1210]"
-                            >
-                              <Navigation className="h-3 w-3 text-[#c7483b]" />
-                              <span>{d.name}:</span>
-                              <strong className="text-[#7a1c1a]">{d.distanceKm} km</strong>
-                            </span>
-                          ))}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updatePlannerDraft({
+                                selectedHotelId: item.hotel.id,
+                                customItinerary: null,
+                              });
+                              showToast(`Selected ${item.hotel.name}!`);
+                            }}
+                            className={`rounded-xl px-5 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                                : 'bg-[#fbf6ee] text-[#7a1c1a] border border-[#b8924a]/45 hover:bg-[#7a1c1a] hover:text-[#f7f2e9]'
+                            }`}
+                          >
+                            {isSelected ? 'Selected ✓' : 'Select Hotel'}
+                          </button>
                         </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#b8924a]/25">
-                        <div>
-                          <span className="font-display text-xl font-bold text-[#2a1210]">
-                            {formatINR(item.hotel.pricePerNightINR)}
-                          </span>
-                          <span className="text-xs text-[#6e5a52]">
-                            {' '}
-                            / night ({item.hotel.propertyType})
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            updatePlannerDraft({
-                              selectedHotelId: item.hotel.id,
-                              customItinerary: null,
-                            });
-                            showToast(`Selected ${item.hotel.name}!`);
-                          }}
-                          className={`rounded-xl px-5 py-2 text-xs font-semibold cursor-pointer transition-colors ${
-                            isSelected
-                              ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                              : 'bg-[#fbf6ee] text-[#7a1c1a] border border-[#b8924a]/45 hover:bg-[#7a1c1a] hover:text-[#f7f2e9]'
-                          }`}
-                        >
-                          {isSelected ? 'Selected ✓' : 'Select Hotel'}
-                        </button>
                       </div>
                     </div>
+
+                    {isSelected && (
+                      <OyoRedirectPanel
+                        hotel={item.hotel}
+                        cityName={destination.name}
+                        checkInDate={plannerDraft.startDate}
+                        checkOutDate={plannerDraft.endDate}
+                        travellers={plannerDraft.travellers}
+                        compact
+                        onSyncPrice={(nextPrice) =>
+                          handleSyncHotelPrice(item.hotel.id, nextPrice)
+                        }
+                      />
+                    )}
                   </div>
                 );
               })}
+
+              {visibleRecommendedHotels.length > visibleHotelLimit && (
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleHotelLimit((prev) => prev + 12)}
+                    className="rounded-xl border border-[#b8924a]/50 bg-[#f7f2e9] px-5 py-2.5 text-xs font-bold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                  >
+                    Show More Real Hotels ({visibleRecommendedHotels.length - visibleHotelLimit} remaining)
+                  </button>
+                </div>
+              )}
             </div>
 
             {osmHotelsScored.length > 0 && (
@@ -1575,10 +1895,15 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 </div>
                 <div className="font-display text-base font-bold text-[#2a1210]">
                   Onward ({selectedTransport?.mode.toUpperCase()}):{' '}
-                  {selectedTransport?.operatorName}
+                  {selectedTransport?.operatorName}{' '}
+                  {selectedTransport?.mode === 'train' && (
+                    <span className="text-xs font-semibold text-[#7a1c1a]">
+                      (#{selectedTransport.serviceCode} · {selectedTransport.travelClass})
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-[#6e5a52]">
-                  {selectedTransport?.departureTime} →{' '}
+                  {plannerDraft.startDate} · {selectedTransport?.departureTime} →{' '}
                   {selectedTransport?.arrivalTime} (
                   {selectedTransport?.durationLabel}) ·{' '}
                   {formatINR(selectedTransport?.fareINR || 0)}/person
@@ -1587,10 +1912,16 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   <div className="pt-2 border-t border-[#b8924a]/25 space-y-0.5">
                     <div className="font-display text-sm font-bold text-[#2a1210]">
                       Return ({selectedReturnTransport.mode.toUpperCase()}):{' '}
-                      {selectedReturnTransport.operatorName}
+                      {selectedReturnTransport.operatorName}{' '}
+                      {selectedReturnTransport.mode === 'train' && (
+                        <span className="text-xs font-semibold text-[#7a1c1a]">
+                          (#{selectedReturnTransport.serviceCode} ·{' '}
+                          {selectedReturnTransport.travelClass})
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-[#6e5a52]">
-                      {selectedReturnTransport.departureTime} →{' '}
+                      {plannerDraft.endDate} · {selectedReturnTransport.departureTime} →{' '}
                       {selectedReturnTransport.arrivalTime} (
                       {selectedReturnTransport.durationLabel}) ·{' '}
                       {formatINR(selectedReturnTransport.fareINR)}/person
@@ -1599,17 +1930,47 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 )}
                 {(selectedTransport?.mode === 'train' ||
                   (includeReturnTransport &&
-                    selectedReturnTransport?.mode === 'train')) && (
-                  <a
-                    href={irctcPortalUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#c7483b] hover:underline pt-1"
-                  >
-                    <span>Book on IRCTC Official</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
+                    selectedReturnTransport?.mode === 'train')) && (() => {
+                  const trainForLink =
+                    selectedTransport?.mode === 'train'
+                      ? selectedTransport
+                      : selectedReturnTransport!;
+                  const handoffDate =
+                    selectedTransport?.mode === 'train'
+                      ? plannerDraft.startDate
+                      : plannerDraft.endDate;
+                  const handoff = buildIrctcConfirmationHandoff({
+                    route: trainForLink,
+                    travelDate: handoffDate,
+                    travellers: plannerDraft.travellers,
+                  });
+                  return (
+                    <a
+                      href={handoff.irctcUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => {
+                        try {
+                          void navigator.clipboard?.writeText(
+                            handoff.clipboardSummary
+                          );
+                        } catch {
+                          // ignore
+                        }
+                        showToast(
+                          `Copied #${handoff.trainNumber} · ${handoff.coachCode} · ${handoff.journeyDateIrctc} for IRCTC`
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#7a1c1a] px-3 py-1.5 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] mt-1"
+                    >
+                      <span>
+                        Make Confirmation on IRCTC ({handoff.coachCode} ·{' '}
+                        {handoff.journeyDateIrctc})
+                      </span>
+                      <ExternalLink className="h-3 w-3 text-[#e0b860]" />
+                    </a>
+                  );
+                })()}
               </div>
 
               <div className="cream-card rounded-2xl p-4 space-y-2">
@@ -1634,6 +1995,25 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   {formatINR(selectedHotelScore?.hotel.pricePerNightINR || 0)}
                   /night
                 </div>
+                {selectedHotelScore?.hotel && (
+                  <a
+                    href={
+                      buildOyoOfficialUrl(
+                        selectedHotelScore.hotel,
+                        destination.name,
+                        plannerDraft.startDate,
+                        plannerDraft.endDate,
+                        plannerDraft.travellers
+                      ).url
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#c7483b] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#a6372b] mt-1"
+                  >
+                    <span>Redirect to OYO Official</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </div>
             </div>
 

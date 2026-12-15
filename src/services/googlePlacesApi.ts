@@ -5,6 +5,7 @@ import {
   GeoPoint,
   Hotel,
 } from '../types/travel';
+import { buildOyoOfficialUrl, isOyoBrandName } from '../utils/partnerLinks';
 import { searchCitiesPhoton } from './liveTravelApis';
 
 export interface GoogleCitySuggestion {
@@ -53,7 +54,19 @@ interface PlacesTextSearchResponse {
     types?: string[];
     primaryTypeDisplayName?: { text?: string };
     editorialSummary?: { text?: string };
+    websiteUri?: string;
     googleMapsUri?: string;
+    priceLevel?:
+      | 'PRICE_LEVEL_FREE'
+      | 'PRICE_LEVEL_INEXPENSIVE'
+      | 'PRICE_LEVEL_MODERATE'
+      | 'PRICE_LEVEL_EXPENSIVE'
+      | 'PRICE_LEVEL_VERY_EXPENSIVE';
+    priceRange?: {
+      startPrice?: { currencyCode?: string; units?: string | number };
+      endPrice?: { currencyCode?: string; units?: string | number };
+    };
+    photos?: { name?: string }[];
   }[];
 }
 
@@ -493,97 +506,403 @@ export async function fetchGoogleDestinationAttractions(
   }
 }
 
+const BASE_HOTEL_FIELDS =
+  'places.id,places.displayName,places.formattedAddress,places.shortFormattedAddress,places.location,places.rating,places.userRatingCount,places.primaryTypeDisplayName,places.websiteUri,places.googleMapsUri';
+const EXTENDED_HOTEL_FIELDS = `${BASE_HOTEL_FIELDS},places.priceLevel,places.priceRange,places.photos`;
+let useBaseHotelFieldsOnly = false;
+
+function readSessionCache<T>(key: string): T | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCache<T>(key: string, value: T): void {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 /**
- * Fetches live hotels in any destination city via Google Places API (New),
- * providing real coordinates so Step 3 hotel connectivity works even for
- * custom cities outside Travking's 10 built-in destinations.
+ * Queries Google Places API (New) Text Search for hotels in a destination city.
+ * Only falls back to base fields on HTTP 400 (field mask rejection), never on 429 quota limits.
+ */
+async function queryGoogleHotelsByText(
+  textQuery: string,
+  maxResultCount: number
+): Promise<NonNullable<PlacesTextSearchResponse['places']>> {
+  const execute = async (fieldMask: string) =>
+    fetch('/api/gmaps/places:searchText', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-FieldMask': fieldMask,
+      },
+      body: JSON.stringify({
+        textQuery,
+        includedType: 'lodging',
+        regionCode: 'IN',
+        languageCode: 'en',
+        maxResultCount,
+      }),
+    });
+
+  let res = await execute(
+    useBaseHotelFieldsOnly ? BASE_HOTEL_FIELDS : EXTENDED_HOTEL_FIELDS
+  );
+  if (res.status === 400 && !useBaseHotelFieldsOnly) {
+    useBaseHotelFieldsOnly = true;
+    res = await execute(BASE_HOTEL_FIELDS);
+  }
+  if (!res.ok) return [];
+  const json = (await res.json()) as PlacesTextSearchResponse;
+  return Array.isArray(json.places) ? json.places : [];
+}
+
+function estimateCalibratedHotelRate(
+  name: string,
+  rating: number,
+  isOyo: boolean,
+  idx: number,
+  priceLevel?: NonNullable<PlacesTextSearchResponse['places']>[number]['priceLevel'],
+  priceRange?: NonNullable<PlacesTextSearchResponse['places']>[number]['priceRange']
+): {
+  pricePerNightINR: number;
+  priceRangeLabel: string;
+  priceSource: Hotel['priceSource'];
+} {
+  // Use Google Maps priceRange directly when INR units are available
+  const startUnits = Number(priceRange?.startPrice?.units);
+  const endUnits = Number(priceRange?.endPrice?.units);
+  if (
+    priceRange?.startPrice?.currencyCode === 'INR' &&
+    !Number.isNaN(startUnits) &&
+    startUnits >= 300
+  ) {
+    const cleanEnd =
+      !Number.isNaN(endUnits) && endUnits > startUnits ? endUnits : startUnits + 350;
+    return {
+      pricePerNightINR: Math.round(startUnits),
+      priceRangeLabel: `₹${Math.round(startUnits)}–₹${Math.round(cleanEnd)} Google Price Range`,
+      priceSource: 'google_price_range',
+    };
+  }
+
+  const lower = name.toLowerCase();
+  if (isOyo) {
+    if (lower.includes('spot on')) {
+      const val = 649 + (idx % 4) * 55;
+      return {
+        pricePerNightINR: val,
+        priceRangeLabel: 'Est. ₹600–₹900 OYO Spot On tier',
+        priceSource: 'oyo_tier_estimate',
+      };
+    }
+    if (lower.includes('townhouse') || lower.includes('palette')) {
+      const val = 1199 + (idx % 5) * 90;
+      return {
+        pricePerNightINR: val,
+        priceRangeLabel: 'Est. ₹1,150–₹1,650 OYO Townhouse tier',
+        priceSource: 'oyo_tier_estimate',
+      };
+    }
+    if (lower.includes('collection o') || lower.includes('capital o')) {
+      const val = 999 + (idx % 5) * 80;
+      return {
+        pricePerNightINR: val,
+        priceRangeLabel: 'Est. ₹950–₹1,450 Collection O tier',
+        priceSource: 'oyo_tier_estimate',
+      };
+    }
+    const base = rating >= 4.2 ? 899 : 749;
+    const val = base + (idx % 5) * 65;
+    return {
+      pricePerNightINR: val,
+      priceRangeLabel: 'Est. ₹700–₹1,200 OYO Rooms tier',
+      priceSource: 'oyo_tier_estimate',
+    };
+  }
+
+  if (priceLevel === 'PRICE_LEVEL_VERY_EXPENSIVE') {
+    const val = 7200 + (idx % 4) * 650;
+    return {
+      pricePerNightINR: val,
+      priceRangeLabel: 'Est. luxury hotel tier',
+      priceSource: 'oyo_tier_estimate',
+    };
+  }
+  if (priceLevel === 'PRICE_LEVEL_EXPENSIVE') {
+    const val = 4100 + (idx % 4) * 420;
+    return {
+      pricePerNightINR: val,
+      priceRangeLabel: 'Est. 4–5★ premium tier',
+      priceSource: 'oyo_tier_estimate',
+    };
+  }
+  if (priceLevel === 'PRICE_LEVEL_INEXPENSIVE') {
+    const val = 1099 + (idx % 5) * 110;
+    return {
+      pricePerNightINR: val,
+      priceRangeLabel: 'Est. ₹1,000–₹1,600 budget tier',
+      priceSource: 'oyo_tier_estimate',
+    };
+  }
+
+  const val =
+    rating >= 4.5 ? 2850 + (idx % 5) * 280 : 1490 + (idx % 5) * 190;
+  return {
+    pricePerNightINR: val,
+    priceRangeLabel: 'Est. city hotel tier (verify on OYO)',
+    priceSource: 'oyo_tier_estimate',
+  };
+}
+
+function mapGooglePlacesToHotels(
+  rawPlaces: NonNullable<PlacesTextSearchResponse['places']>,
+  cleanCity: string,
+  destinationId: string
+): Hotel[] {
+  return rawPlaces
+    .filter(
+      (p) =>
+        p.id &&
+        p.displayName?.text &&
+        typeof p.location?.latitude === 'number' &&
+        typeof p.location?.longitude === 'number'
+    )
+    .map((p, idx): Hotel => {
+      const name = p.displayName!.text!;
+      const rating = typeof p.rating === 'number' ? p.rating : 4.1;
+      const isOyo = isOyoBrandName(name, p.websiteUri);
+      const pricing = estimateCalibratedHotelRate(
+        name,
+        rating,
+        isOyo,
+        idx,
+        p.priceLevel,
+        p.priceRange
+      );
+      const area =
+        p.shortFormattedAddress ||
+        (p.formattedAddress || cleanCity).split(',').slice(0, 2).join(', ');
+      const address = p.formattedAddress || `${area}, ${cleanCity}`;
+      const mapsFallback = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        `${name} ${cleanCity}`
+      )}&query_place_id=${encodeURIComponent(p.id!)}`;
+      const oyoLink = buildOyoOfficialUrl(
+        { name, neighbourhood: area, address, websiteUri: p.websiteUri },
+        cleanCity
+      );
+      const photoName = p.photos?.[0]?.name;
+      const fallbackImg = isOyo
+        ? idx % 2 === 0
+          ? '/images/hotel-boutique.jpg'
+          : '/images/hotel-urban.jpg'
+        : idx % 2 === 0
+        ? '/images/hotel-urban.jpg'
+        : '/images/hotel-heritage.jpg';
+      const photoUrl = photoName
+        ? `/api/gmaps/${photoName}/media?maxWidthPx=640`
+        : fallbackImg;
+
+      return {
+        id: `ghotel-${p.id}`,
+        destinationId,
+        name,
+        neighbourhood: area,
+        address,
+        starRating: isOyo
+          ? rating >= 4.3
+            ? 4
+            : 3
+          : rating >= 4.5
+          ? 5
+          : rating >= 4.1
+          ? 4
+          : 3,
+        guestScore: Number(rating.toFixed(1)),
+        reviewCount: p.userRatingCount || 120,
+        pricePerNightINR: pricing.pricePerNightINR,
+        priceRangeLabel: pricing.priceRangeLabel,
+        priceSource: pricing.priceSource,
+        propertyType: 'Hotel',
+        facilities: isOyo
+          ? ['Free Wi-Fi', 'Air Conditioning', 'Parking']
+          : ['Free Wi-Fi', 'Air Conditioning', 'In-house Restaurant'],
+        coordinates: {
+          lat: p.location!.latitude!,
+          lng: p.location!.longitude!,
+        },
+        image: photoUrl,
+        gallery: [photoUrl, fallbackImg],
+        shortSummary: isOyo
+          ? `Real OYO property listed on Google Maps Places in ${area}.`
+          : `${p.primaryTypeDisplayName?.text || 'Hotel'} in ${area} listed on Google Maps Places.`,
+        connectivityNote: isOyo
+          ? `OYO Target · Google Maps verified location in ${area}`
+          : `Google Maps verified location in ${area}`,
+        rooms: [
+          {
+            id: `groom-${p.id}`,
+            name: isOyo ? 'Classic / Deluxe OYO Room' : 'Standard / Deluxe Room',
+            bedType: 'Queen Bed',
+            maxGuests: 2,
+            pricePerNightINR: pricing.pricePerNightINR,
+            cancellable: true,
+            breakfastIncluded: false,
+          },
+        ],
+        reviews: [],
+        dataSource: 'live_api',
+        googlePlaceId: p.id,
+        googleMapsUri: p.googleMapsUri || mapsFallback,
+        websiteUri: p.websiteUri,
+        isOyoTarget: isOyo,
+        oyoOfficialUrl: oyoLink.url,
+      };
+    })
+    .sort((a, b) => Number(Boolean(b.isOyoTarget)) - Number(Boolean(a.isOyoTarget)));
+}
+
+/**
+ * Fetches an expanded set of real hotels in any destination city via Google Places API (New),
+ * querying multiple OYO sub-brands (Flagship, Townhouse, Collection O, Spot On) plus general
+ * city hotels and resorts, returning up to 50–80 real properties deduplicated by Place ID.
  */
 export async function fetchGoogleDestinationHotels(
   cityName: string,
   destinationId: string
 ): Promise<Hotel[]> {
   const cleanCity = cityName.trim();
+  if (!cleanCity) return [];
   const cacheKey = `${destinationId}:${cleanCity.toLowerCase()}`;
   const cached = googleHotelsCache.get(cacheKey);
   if (cached) return cached;
 
+  const sessionKey = `travking_ghotels_v2_${cacheKey}`;
+  const sessionCached = readSessionCache<Hotel[]>(sessionKey);
+  if (sessionCached && sessionCached.length > 0) {
+    googleHotelsCache.set(cacheKey, sessionCached);
+    return sessionCached;
+  }
+
   try {
-    const res = await fetch('/api/gmaps/places:searchText', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-FieldMask':
-          'places.id,places.displayName,places.formattedAddress,places.shortFormattedAddress,places.location,places.rating,places.userRatingCount,places.primaryTypeDisplayName',
-      },
-      body: JSON.stringify({
-        textQuery: `top rated hotels and resorts in ${cleanCity}, India`,
-        includedType: 'lodging',
-        regionCode: 'IN',
-        languageCode: 'en',
-        maxResultCount: 6,
-      }),
+    const batches = await Promise.all([
+      queryGoogleHotelsByText(
+        `OYO hotels Flagship Townhouse Collection O in ${cleanCity}, India`,
+        20
+      ),
+      queryGoogleHotelsByText(
+        `hotels resorts budget stays in ${cleanCity}, India`,
+        20
+      ),
+    ]);
+
+    const seenIds = new Set<string>();
+    const rawPlaces: NonNullable<PlacesTextSearchResponse['places']> = [];
+    batches.flat().forEach((p) => {
+      if (p.id && !seenIds.has(p.id)) {
+        seenIds.add(p.id);
+        rawPlaces.push(p);
+      }
     });
 
-    if (!res.ok) return [];
-    const json = (await res.json()) as PlacesTextSearchResponse;
-    const rawPlaces = Array.isArray(json.places) ? json.places : [];
-
-    const mapped: Hotel[] = rawPlaces
-      .filter(
-        (p) =>
-          p.id &&
-          p.displayName?.text &&
-          typeof p.location?.latitude === 'number' &&
-          typeof p.location?.longitude === 'number'
-      )
-      .map((p, idx): Hotel => {
-        const rating = typeof p.rating === 'number' ? p.rating : 4.2;
-        const pricePerNightINR =
-          rating >= 4.5 ? 3600 + idx * 350 : 2100 + idx * 250;
-        const area =
-          p.shortFormattedAddress ||
-          (p.formattedAddress || cleanCity).split(',').slice(0, 2).join(', ');
-        return {
-          id: `ghotel-${p.id}`,
-          destinationId,
-          name: p.displayName!.text!,
-          neighbourhood: area,
-          address: p.formattedAddress || `${area}, ${cleanCity}`,
-          starRating: rating >= 4.5 ? 5 : rating >= 4.1 ? 4 : 3,
-          guestScore: Number(rating.toFixed(1)),
-          reviewCount: p.userRatingCount || 120,
-          pricePerNightINR,
-          propertyType: 'Hotel',
-          facilities: ['Free Wi-Fi', 'Air Conditioning', 'In-house Restaurant'],
-          coordinates: {
-            lat: p.location!.latitude!,
-            lng: p.location!.longitude!,
-          },
-          image: idx % 2 === 0 ? '/images/hotel-urban.jpg' : '/images/hotel-heritage.jpg',
-          gallery: ['/images/hotel-urban.jpg'],
-          shortSummary: `${p.primaryTypeDisplayName?.text || 'Hotel'} in ${area} listed on Google Maps Places.`,
-          connectivityNote: `Google Maps verified location in ${area}`,
-          rooms: [
-            {
-              id: `groom-${p.id}`,
-              name: 'Standard / Deluxe Room (Est.)',
-              bedType: 'Queen Bed',
-              maxGuests: 2,
-              pricePerNightINR,
-              cancellable: true,
-              breakfastIncluded: false,
-            },
-          ],
-          reviews: [],
-          dataSource: 'live_api',
-        };
-      });
-
+    const mapped = mapGooglePlacesToHotels(rawPlaces, cleanCity, destinationId);
     if (mapped.length > 0) {
       googleHotelsCache.set(cacheKey, mapped);
+      writeSessionCache(sessionKey, mapped);
     }
     return mapped;
   } catch {
     return [];
+  }
+}
+
+/**
+ * Lets travellers query additional real Google Maps / OYO hotels in a specific area or landmark.
+ */
+export async function searchMoreGoogleHotels(
+  cityName: string,
+  destinationId: string,
+  customQuery: string
+): Promise<Hotel[]> {
+  const cleanCity = cityName.trim();
+  const cleanQ = customQuery.trim();
+  if (!cleanCity || !cleanQ) return [];
+
+  try {
+    const [oyoPlaces, generalPlaces] = await Promise.all([
+      queryGoogleHotelsByText(`OYO hotel near ${cleanQ}, ${cleanCity}, India`, 15),
+      queryGoogleHotelsByText(`hotels near ${cleanQ}, ${cleanCity}, India`, 15),
+    ]);
+    const seenIds = new Set<string>();
+    const combined: NonNullable<PlacesTextSearchResponse['places']> = [];
+    [...oyoPlaces, ...generalPlaces].forEach((p) => {
+      if (p.id && !seenIds.has(p.id)) {
+        seenIds.add(p.id);
+        combined.push(p);
+      }
+    });
+    return mapGooglePlacesToHotels(combined, cleanCity, destinationId);
+  } catch {
+    return [];
+  }
+}
+
+export interface LiveHotelRateEntry {
+  name: string;
+  pricePerNightINR: number;
+  link?: string;
+}
+
+const liveRatesCache = new Map<
+  string,
+  { live: boolean; rates: LiveHotelRateEntry[] }
+>();
+
+/**
+ * Fetches live date-specific INR hotel tariffs via /api/live-hotel-rates when a
+ * SERPAPI_API_KEY is configured in .env.local; cleanly returns { live: false } otherwise.
+ */
+export async function fetchLiveHotelRates(
+  cityName: string,
+  checkInDate: string,
+  checkOutDate: string,
+  adults: number
+): Promise<{ live: boolean; rates: LiveHotelRateEntry[] }> {
+  const cleanCity = cityName.trim();
+  if (!cleanCity || !checkInDate || !checkOutDate) {
+    return { live: false, rates: [] };
+  }
+  const key = `${cleanCity.toLowerCase()}:${checkInDate}:${checkOutDate}:${adults}`;
+  const cached = liveRatesCache.get(key);
+  if (cached) return cached;
+
+  try {
+    const qs = new URLSearchParams({
+      city: cleanCity,
+      checkIn: checkInDate,
+      checkOut: checkOutDate,
+      adults: String(Math.max(1, adults)),
+    });
+    const res = await fetch(`/api/live-hotel-rates?${qs.toString()}`);
+    if (!res.ok) return { live: false, rates: [] };
+    const data = (await res.json()) as {
+      live?: boolean;
+      rates?: LiveHotelRateEntry[];
+    };
+    const out = {
+      live: Boolean(data.live && data.rates && data.rates.length > 0),
+      rates: Array.isArray(data.rates) ? data.rates : [],
+    };
+    liveRatesCache.set(key, out);
+    return out;
+  } catch {
+    return { live: false, rates: [] };
   }
 }

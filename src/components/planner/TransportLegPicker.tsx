@@ -3,6 +3,11 @@ import { Bus, Loader2, TrainFront } from 'lucide-react';
 import { CityStationMapping, LiveRoadMetrics } from '../../services/liveTravelApis';
 import { TransportRoute } from '../../types/travel';
 import { formatINR } from '../../utils/geoAndFormat';
+import {
+  extractCoachCode,
+  getCoachOptionsForTrain,
+} from '../../utils/partnerLinks';
+import { IrctcConfirmationPanel } from '../common/IrctcConfirmationPanel';
 import { LiveTrainDetailsPanel } from '../common/LiveTrainDetailsPanel';
 
 interface TransportLegPickerProps {
@@ -17,8 +22,10 @@ interface TransportLegPickerProps {
   loading: boolean;
   selectedRouteId: string | null;
   travelDate: string;
+  travellers?: number;
   irctcPortalUrl: string;
   railHubNotice?: CityStationMapping;
+  onNotify?: (message: string) => void;
   onChangeMode: (nextMode: 'bus' | 'train') => void;
   onSelectRoute: (routeId: string) => void;
   onSelectClassFare: (routeId: string, travelClass: string, fareINR: number) => void;
@@ -40,8 +47,10 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
   loading,
   selectedRouteId,
   travelDate,
+  travellers = 2,
   irctcPortalUrl,
   railHubNotice,
+  onNotify,
   onChangeMode,
   onSelectRoute,
   onSelectClassFare,
@@ -111,72 +120,122 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
           <span>Loading routes...</span>
         </div>
       ) : (
-        <div className="divide-y divide-[#b8924a]/25 rounded-2xl border border-[#b8924a]/40 bg-[#f7f2e9] overflow-hidden shadow-xs">
+        <div className="space-y-3">
           {routes.map((route) => {
             const isSelected = selectedRouteId === route.id;
+            const coachOptions =
+              route.mode === 'train' ? getCoachOptionsForTrain(route) : [];
+            const activeCoachCode =
+              route.mode === 'train' ? extractCoachCode(route.travelClass) : '';
             return (
-              <div
-                key={route.id}
-                className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                  isSelected ? 'bg-[#efe0cf]' : 'hover:bg-[#fbf6ee]'
-                }`}
-              >
-                <div className="space-y-0.5">
-                  <div className="font-display text-sm sm:text-base font-bold text-[#2a1210]">
-                    {route.operatorName}{' '}
-                    <span className="text-xs font-normal text-[#6e5a52]">
-                      (#{route.serviceCode} · {route.travelClass})
-                    </span>
-                  </div>
-                  <div className="text-xs text-[#6e5a52]">
-                    {route.departureTime} → {route.arrivalTime} ·{' '}
-                    {route.durationLabel}
-                    {route.stopsLabel ? ` · ${route.stopsLabel}` : ''}
-                  </div>
-                  {route.mode === 'train' && route.dataSource === 'live_api' && (
-                    <div className="text-[11px] font-medium text-[#7a1c1a]/85">
-                      {route.fromCity} → {route.toCity}
+              <div key={route.id} className="space-y-2">
+                <div
+                  className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors shadow-xs ${
+                    isSelected
+                      ? 'border-[#7a1c1a] bg-[#efe0cf] ring-1 ring-[#7a1c1a]/25'
+                      : 'border-[#b8924a]/40 bg-[#f7f2e9] hover:bg-[#fbf6ee]'
+                  }`}
+                >
+                  <div className="space-y-1.5 flex-1">
+                    <div className="font-display text-sm sm:text-base font-bold text-[#2a1210]">
+                      {route.operatorName}{' '}
+                      <span className="text-xs font-normal text-[#6e5a52]">
+                        (#{route.serviceCode} · {route.travelClass})
+                      </span>
                     </div>
-                  )}
-                  <LiveTrainDetailsPanel
+                    <div className="text-xs text-[#6e5a52]">
+                      {route.departureTime} → {route.arrivalTime} ·{' '}
+                      {route.durationLabel}
+                      {route.stopsLabel ? ` · ${route.stopsLabel}` : ''}
+                    </div>
+                    {route.mode === 'train' && route.dataSource === 'live_api' && (
+                      <div className="text-[11px] font-medium text-[#7a1c1a]/85">
+                        {route.fromCity} → {route.toCity}
+                      </div>
+                    )}
+
+                    {route.mode === 'train' && coachOptions.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#6e5a52] mr-0.5">
+                          Select Coach:
+                        </span>
+                        {coachOptions.map((c) => {
+                          const isCoachActive = activeCoachCode === c.code;
+                          return (
+                            <button
+                              key={c.code}
+                              type="button"
+                              onClick={() =>
+                                onSelectClassFare(
+                                  route.id,
+                                  c.label,
+                                  c.estimatedFareINR
+                                )
+                              }
+                              className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors ${
+                                isCoachActive
+                                  ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                                  : 'bg-[#fbf6ee] border border-[#b8924a]/45 text-[#2a1210] hover:bg-[#efe0cf]'
+                              }`}
+                            >
+                              {c.code} · {formatINR(c.estimatedFareINR)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <LiveTrainDetailsPanel
+                      route={route}
+                      travelDate={travelDate}
+                      compact
+                      onSelectClassFare={(travelClass, fareINR) =>
+                        onSelectClassFare(route.id, travelClass, fareINR)
+                      }
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="text-right">
+                      <span className="font-display text-base font-bold text-[#2a1210]">
+                        {formatINR(route.fareINR)}
+                      </span>
+                      {route.mode === 'train' && (
+                        <a
+                          href={irctcPortalUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block text-[11px] font-semibold text-[#c7483b] hover:underline"
+                        >
+                          IRCTC ↗
+                        </a>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onSelectRoute(route.id)}
+                      className={`rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-[#7a1c1a] text-[#f7f2e9]'
+                          : 'bg-[#fbf6ee] text-[#7a1c1a] border border-[#b8924a]/45 hover:bg-[#7a1c1a] hover:text-[#f7f2e9]'
+                      }`}
+                    >
+                      {isSelected ? 'Selected ✓' : 'Select'}
+                    </button>
+                  </div>
+                </div>
+
+                {isSelected && route.mode === 'train' && (
+                  <IrctcConfirmationPanel
                     route={route}
                     travelDate={travelDate}
+                    travellers={travellers}
+                    legLabel={legBadge}
                     compact
-                    onSelectClassFare={(travelClass, fareINR) =>
-                      onSelectClassFare(route.id, travelClass, fareINR)
-                    }
+                    onNotify={onNotify}
                   />
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right">
-                    <span className="font-display text-base font-bold text-[#2a1210]">
-                      {formatINR(route.fareINR)}
-                    </span>
-                    {route.mode === 'train' && (
-                      <a
-                        href={irctcPortalUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block text-[11px] font-semibold text-[#c7483b] hover:underline"
-                      >
-                        IRCTC ↗
-                      </a>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectRoute(route.id)}
-                    className={`rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                        : 'bg-[#fbf6ee] text-[#7a1c1a] border border-[#b8924a]/45 hover:bg-[#7a1c1a] hover:text-[#f7f2e9]'
-                    }`}
-                  >
-                    {isSelected ? 'Selected ✓' : 'Select'}
-                  </button>
-                </div>
+                )}
               </div>
             );
           })}

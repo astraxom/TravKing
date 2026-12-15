@@ -108,6 +108,38 @@ export interface Hotel {
   rooms: RoomOption[];
   reviews: HotelReview[];
   dataSource: DataSourceType;
+  googlePlaceId?: string;
+  googleMapsUri?: string;
+  websiteUri?: string;
+  isOyoTarget?: boolean;
+  oyoOfficialUrl?: string;
+  priceRangeLabel?: string;
+  priceType?: 'ESTIMATED' | 'LIVE';
+  estimatedPrice?: number;
+  supplierProvider?: string;
+  liveBookingUrl?: string;
+  priceSource?:
+    | 'google_price_range'
+    | 'live_google_hotels'
+    | 'oyo_tier_estimate'
+    | 'user_synced'
+    | 'sample';
+}
+
+export interface LiveHotelOffer {
+  id: string;
+  name: string;
+  pricePerNightINR: number;
+  priceType: 'LIVE';
+  provider: string;
+  bookingUrl?: string;
+  propertyType?: PropertyType;
+}
+
+export interface HotelSearchResult {
+  properties: Hotel[];
+  liveOffers: LiveHotelOffer[];
+  mergedHotels: Hotel[];
 }
 
 export interface Restaurant {
@@ -154,6 +186,7 @@ export interface TransportRoute {
   seatsNotice: string;
   dataSource: DataSourceType;
   apiProvider?: 'railradar' | 'irctc-dev' | 'loko' | 'sample';
+  availableClasses?: string[];
   stationCodes?: {
     from: string;
     to: string;

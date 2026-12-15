@@ -21,6 +21,7 @@ interface HotelCardProps {
   nights?: number;
   onSelectForTrip?: () => void;
   isSelectedForTrip?: boolean;
+  selectButtonLabel?: string;
 }
 
 export const HotelCard: React.FC<HotelCardProps> = ({
@@ -32,6 +33,7 @@ export const HotelCard: React.FC<HotelCardProps> = ({
   nights = 2,
   onSelectForTrip,
   isSelectedForTrip = false,
+  selectButtonLabel,
 }) => {
   const { isWishlisted, toggleWishlist, openBookingCheckout, plannerDraft } =
     useTravking();
@@ -71,9 +73,19 @@ export const HotelCard: React.FC<HotelCardProps> = ({
           src={hotel.image}
           alt={hotel.name}
           loading="lazy"
+          onError={(e) => {
+            if (!e.currentTarget.src.endsWith('/images/hotel-urban.jpg')) {
+              e.currentTarget.src = '/images/hotel-urban.jpg';
+            }
+          }}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
         <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+          {hotel.isOyoTarget && (
+            <span className="rounded-full bg-[#c7483b] px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+              OYO · Google Maps
+            </span>
+          )}
           <span className="rounded-full bg-[#140b09]/90 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#f7f2e9]">
             {hotel.propertyType}
           </span>
@@ -183,8 +195,25 @@ export const HotelCard: React.FC<HotelCardProps> = ({
                 </span>
                 <span className="text-xs text-[#6e5a52]">/ night</span>
               </div>
-              <div className="mt-0.5">
-                <DataSourceBadge label="Sample Rate" compact />
+              <div className="mt-0.5 space-y-0.5">
+                <DataSourceBadge
+                  live={hotel.priceType === 'LIVE' || hotel.dataSource === 'live_api'}
+                  label={
+                    hotel.priceType === 'LIVE'
+                      ? `LIVE${hotel.supplierProvider ? ` · ${hotel.supplierProvider}` : ''}`
+                      : hotel.isOyoTarget
+                      ? 'ESTIMATED · OYO Google Maps'
+                      : hotel.dataSource === 'live_api'
+                      ? 'ESTIMATED · Google Maps'
+                      : 'ESTIMATED · Sample'
+                  }
+                  compact
+                />
+                {hotel.priceRangeLabel && hotel.priceSource !== 'user_synced' && (
+                  <div className="text-[10px] text-[#6e5a52]">
+                    {hotel.priceRangeLabel}
+                  </div>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -205,7 +234,11 @@ export const HotelCard: React.FC<HotelCardProps> = ({
                   }`}
                 >
                   {isSelectedForTrip && <CheckCircle2 className="h-3.5 w-3.5" />}
-                  <span>{isSelectedForTrip ? 'Selected' : 'Choose Stay'}</span>
+                  <span>
+                    {isSelectedForTrip
+                      ? 'Selected ✓'
+                      : selectButtonLabel || 'Select Hotel'}
+                  </span>
                 </button>
               ) : (
                 <button

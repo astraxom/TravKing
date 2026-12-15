@@ -25,6 +25,10 @@ import {
   TransportRoute,
 } from '../../types/travel';
 import { formatINR } from '../../utils/geoAndFormat';
+import {
+  buildIrctcConfirmationHandoff,
+  buildOyoOfficialUrl,
+} from '../../utils/partnerLinks';
 import { TripBudgetBreakdown } from './LiveTripBudgetBar';
 
 interface FinalTicketAndBillsSectionProps {
@@ -266,14 +270,56 @@ export const FinalTicketAndBillsSection: React.FC<
           <div className="flex flex-wrap gap-2">
             {(transport?.mode === 'train' ||
               (breakdown.includeReturnTransport &&
-                returnTransport?.mode === 'train')) && (
+                returnTransport?.mode === 'train')) && (() => {
+              const trainLeg =
+                transport?.mode === 'train' ? transport : returnTransport!;
+              const handoffDate =
+                transport?.mode === 'train' ? startDate : endDate;
+              const handoff = buildIrctcConfirmationHandoff({
+                route: trainLeg,
+                travelDate: handoffDate,
+                travellers: breakdown.travellers,
+              });
+              return (
+                <a
+                  href={handoff.irctcUrl || irctcPortalUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => {
+                    try {
+                      void navigator.clipboard?.writeText(
+                        handoff.clipboardSummary
+                      );
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#7a1c1a] bg-[#fbf6ee] px-3.5 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#efe0cf]"
+                >
+                  <span>
+                    Make Confirmation on IRCTC ({handoff.coachCode} ·{' '}
+                    {handoff.journeyDateIrctc})
+                  </span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              );
+            })()}
+            {hotel && (
               <a
-                href={irctcPortalUrl}
+                href={
+                  buildOyoOfficialUrl(
+                    hotel,
+                    destination.name,
+                    startDate,
+                    endDate,
+                    breakdown.travellers
+                  ).url
+                }
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#7a1c1a] bg-[#fbf6ee] px-3.5 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#efe0cf]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#c7483b] bg-[#fbf6ee] px-3.5 py-2 text-xs font-semibold text-[#c7483b] hover:bg-[#efe0cf]"
               >
-                <span>Official IRCTC Ticket</span>
+                <span>Open Hotel on OYO Official</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             )}

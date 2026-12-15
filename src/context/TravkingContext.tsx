@@ -45,10 +45,15 @@ export interface PlannerDraft {
   returnTransportMode?: 'bus' | 'train';
   selectedTransportId: string | null;
   selectedReturnTransportId?: string | null;
+  selectedTrainClassOverrides?: Record<
+    string,
+    { travelClass: string; fareINR: number }
+  >;
   selectedAttractionIds: string[];
   customAttractions?: Attraction[];
   customHotels?: Hotel[];
   selectedHotelId: string | null;
+  hotelPriceOverrides?: Record<string, number>;
   selectedRestaurantIds: string[];
   selectedLocalTransportId: string | null;
   selectedGuideId: string | null;
@@ -115,10 +120,12 @@ const INITIAL_DRAFT: PlannerDraft = {
   returnTransportMode: 'train',
   selectedTransportId: 'train-mysore-1',
   selectedReturnTransportId: null,
+  selectedTrainClassOverrides: {},
   selectedAttractionIds: ['mys-palace', 'mys-chamundi', 'mys-devaraja'],
   customAttractions: [],
   customHotels: [],
   selectedHotelId: 'hotel-mys-royal-inn',
+  hotelPriceOverrides: {},
   selectedRestaurantIds: ['res-mys-1', 'res-mys-2'],
   selectedLocalTransportId: 'lt-mys-1',
   selectedGuideId: null,
@@ -351,10 +358,12 @@ export const TravkingProvider: React.FC<{ children: React.ReactNode }> = ({
         customDestination: opts?.customDestination ?? null,
         preferredTransportMode: mode,
         selectedTransportId: routes[0]?.id ?? null,
+        selectedTrainClassOverrides: {},
         selectedAttractionIds: defaultAttractions,
         customAttractions: [],
         customHotels: [],
         selectedHotelId: recHotels[0]?.hotel.id ?? null,
+        hotelPriceOverrides: {},
         selectedRestaurantIds: recRestaurants
           .slice(0, 2)
           .map((r) => r.restaurant.id),

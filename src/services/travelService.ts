@@ -68,8 +68,11 @@ export const travelService = {
     return HOTELS;
   },
 
-  getHotelById(hotelId: string): Hotel | undefined {
-    return HOTELS.find((h) => h.id === hotelId);
+  getHotelById(hotelId: string, extraHotels: Hotel[] = []): Hotel | undefined {
+    return (
+      extraHotels.find((h) => h.id === hotelId) ||
+      HOTELS.find((h) => h.id === hotelId)
+    );
   },
 
   getHotelsByDestination(destinationId: string): Hotel[] {
@@ -83,7 +86,19 @@ export const travelService = {
     customHotels: Hotel[] = []
   ): HotelProximityScore[] {
     const builtInHotels = HOTELS.filter((h) => h.destinationId === destinationId);
-    const destHotels = builtInHotels.length > 0 ? builtInHotels : customHotels;
+    const hotelPool: Hotel[] = [];
+    const seenNames = new Set<string>();
+
+    // Include all Google Maps hotels (OYO targets + city hotels) across every city,
+    // and retain non-duplicate curated properties as secondary options/fallback.
+    [...customHotels, ...builtInHotels].forEach((hotel) => {
+      const normalized = hotel.name.trim().toLowerCase();
+      if (!seenNames.has(normalized)) {
+        seenNames.add(normalized);
+        hotelPool.push(hotel);
+      }
+    });
+
     const builtInAttractions = ATTRACTIONS.filter(
       (a) => a.destinationId === destinationId
     );
@@ -96,7 +111,7 @@ export const travelService = {
     const selectedAttractions = attractionPool.filter((a) =>
       selectedAttractionIds.includes(a.id)
     );
-    return rankHotelsByProximity(destHotels, selectedAttractions, attractionPool);
+    return rankHotelsByProximity(hotelPool, selectedAttractions, attractionPool);
   },
 
   getRecommendedRestaurants(

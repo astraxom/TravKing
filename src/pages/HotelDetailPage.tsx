@@ -10,6 +10,7 @@ import {
   Star,
 } from 'lucide-react';
 import { DataSourceBadge, PrototypeBanner } from '../components/common/DataSourceNotice';
+import { OyoRedirectPanel } from '../components/common/OyoRedirectPanel';
 import { useTravking } from '../context/TravkingContext';
 import { travelService } from '../services/travelService';
 import { RoomOption } from '../types/travel';
@@ -27,17 +28,39 @@ export const HotelDetailPage: React.FC = () => {
     showToast,
   } = useTravking();
 
-  const hotel = useMemo(
-    () => (id ? travelService.getHotelById(id) : undefined),
-    [id]
+  const rawHotel = useMemo(
+    () =>
+      id
+        ? travelService.getHotelById(id, plannerDraft.customHotels || [])
+        : undefined,
+    [id, plannerDraft.customHotels]
   );
+
+  const hotel = useMemo(() => {
+    if (!rawHotel) return undefined;
+    const override = plannerDraft.hotelPriceOverrides?.[rawHotel.id];
+    if (typeof override === 'number' && override > 0) {
+      return {
+        ...rawHotel,
+        pricePerNightINR: override,
+        priceSource: 'user_synced' as const,
+        priceRangeLabel: 'Synced with OYO Official ✓',
+        rooms: rawHotel.rooms.map((r, i) =>
+          i === 0 ? { ...r, pricePerNightINR: override } : r
+        ),
+      };
+    }
+    return rawHotel;
+  }, [rawHotel, plannerDraft.hotelPriceOverrides]);
 
   const destination = useMemo(
     () =>
       hotel
-        ? travelService.getDestinationBySlug(hotel.destinationId)
+        ? (plannerDraft.customDestination?.id === hotel.destinationId
+            ? plannerDraft.customDestination
+            : travelService.getDestinationBySlug(hotel.destinationId))
         : undefined,
-    [hotel]
+    [hotel, plannerDraft.customDestination]
   );
 
   const proximityScore = useMemo(() => {
@@ -46,10 +69,18 @@ export const HotelDetailPage: React.FC = () => {
       hotel.destinationId,
       plannerDraft.destinationId === hotel.destinationId
         ? plannerDraft.selectedAttractionIds
-        : []
+        : [],
+      plannerDraft.customAttractions || [],
+      plannerDraft.customHotels || []
     );
     return allScores.find((s) => s.hotel.id === hotel.id) || null;
-  }, [hotel, plannerDraft.destinationId, plannerDraft.selectedAttractionIds]);
+  }, [
+    hotel,
+    plannerDraft.destinationId,
+    plannerDraft.selectedAttractionIds,
+    plannerDraft.customAttractions,
+    plannerDraft.customHotels,
+  ]);
 
   if (!hotel) {
     return (
@@ -209,6 +240,26 @@ export const HotelDetailPage: React.FC = () => {
                 <strong className="text-[#7a1c1a]">Connectivity Highlight:</strong>{' '}
                 {hotel.connectivityNote}
               </div>
+
+              <OyoRedirectPanel
+                hotel={hotel}
+                cityName={destination?.name || hotel.neighbourhood}
+                checkInDate={plannerDraft.startDate}
+                checkOutDate={plannerDraft.endDate}
+                travellers={plannerDraft.travellers}
+                compact
+                onSyncPrice={(nextPrice) => {
+                  updatePlannerDraft({
+                    hotelPriceOverrides: {
+                      ...(plannerDraft.hotelPriceOverrides || {}),
+                      [hotel.id]: nextPrice,
+                    },
+                  });
+                  showToast(
+                    `Synced ${hotel.name} rate to ${formatINR(nextPrice)}/night!`
+                  );
+                }}
+              />
 
               {/* Facilities */}
               <div className="space-y-2">
