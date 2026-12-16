@@ -3,7 +3,10 @@ import {
   Attraction,
   Destination,
   GeoPoint,
+  GoogleReviewSnippet,
   Hotel,
+  ReviewBasedBudgetIntel,
+  ReviewEateryPlace,
 } from '../types/travel';
 import { buildOyoOfficialUrl, isOyoBrandName } from '../utils/partnerLinks';
 import { searchCitiesPhoton } from './liveTravelApis';
@@ -67,6 +70,14 @@ interface PlacesTextSearchResponse {
       endPrice?: { currencyCode?: string; units?: string | number };
     };
     photos?: { name?: string }[];
+    reviews?: {
+      name?: string;
+      relativePublishTimeDescription?: string;
+      rating?: number;
+      text?: { text?: string };
+      originalText?: { text?: string };
+      authorAttribution?: { displayName?: string };
+    }[];
   }[];
 }
 
@@ -82,6 +93,7 @@ const placeDetailsCache = new Map<
 >();
 const googleAttractionsCache = new Map<string, Attraction[]>();
 const googleHotelsCache = new Map<string, Hotel[]>();
+const reviewBudgetIntelCache = new Map<string, ReviewBasedBudgetIntel>();
 
 const DESTINATION_ALIASES: Record<string, string> = {
   mysore: 'mysore',
@@ -352,12 +364,39 @@ function mapPlaceTypesToCategory(
   if (types.includes('beach')) return 'Beach';
   if (
     types.some((t) =>
-      ['historical_place', 'museum', 'monument', 'art_museum', 'art_gallery'].includes(t)
+      ['scenic_lookout', 'observation_deck', 'mountain_peak'].includes(t)
+    )
+  ) {
+    return 'Viewpoint';
+  }
+  if (
+    types.some((t) =>
+      [
+        'historical_place',
+        'museum',
+        'monument',
+        'cultural_landmark',
+        'art_museum',
+        'art_gallery',
+      ].includes(t)
     )
   ) {
     return 'Heritage';
   }
-  if (types.some((t) => ['zoo', 'park', 'national_park', 'botanical_garden', 'aquarium'].includes(t))) {
+  if (
+    types.some((t) =>
+      [
+        'zoo',
+        'park',
+        'national_park',
+        'botanical_garden',
+        'aquarium',
+        'natural_feature',
+        'waterfall',
+        'garden',
+      ].includes(t)
+    )
+  ) {
     return 'Nature';
   }
   if (types.some((t) => ['market', 'shopping_mall', 'bazaar'].includes(t))) {
@@ -380,11 +419,14 @@ function estimateAttractionTicketINR(types: string[] = [], name: string): number
     n.includes('beach') ||
     n.includes('market') ||
     n.includes('bazaar') ||
-    n.includes('lake')
+    n.includes('lake') ||
+    n.includes('falls') ||
+    n.includes('viewpoint') ||
+    n.includes('hill')
   ) {
     return 0;
   }
-  if (types.includes('amusement_park') || n.includes('snow')) return 450;
+  if (types.includes('amusement_park') || n.includes('snow') || n.includes('theme park')) return 450;
   if (types.includes('zoo') || types.includes('aquarium')) return 120;
   if (
     types.some((t) => ['historical_place', 'museum', 'art_museum'].includes(t)) ||
@@ -394,7 +436,7 @@ function estimateAttractionTicketINR(types: string[] = [], name: string): number
   ) {
     return 100;
   }
-  if (types.includes('botanical_garden') || types.includes('park')) return 40;
+  if (types.includes('botanical_garden') || types.includes('park') || types.includes('garden')) return 40;
   return 0;
 }
 
@@ -408,9 +450,42 @@ function inferBestTimeOfDay(
   return 'Anytime';
 }
 
+const ATTRACTION_FIELDS =
+  'places.id,places.displayName,places.formattedAddress,places.shortFormattedAddress,places.location,places.rating,places.userRatingCount,places.types,places.primaryTypeDisplayName,places.editorialSummary,places.googleMapsUri';
+
+async function queryGoogleAttractionBatch(
+  textQuery: string,
+  maxResultCount: number,
+  useTouristType: boolean
+): Promise<NonNullable<PlacesTextSearchResponse['places']>> {
+  try {
+    const res = await fetch('/api/gmaps/places:searchText', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-FieldMask': ATTRACTION_FIELDS,
+      },
+      body: JSON.stringify({
+        textQuery,
+        ...(useTouristType ? { includedType: 'tourist_attraction' } : {}),
+        regionCode: 'IN',
+        languageCode: 'en',
+        maxResultCount,
+      }),
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as PlacesTextSearchResponse;
+    return Array.isArray(json.places) ? json.places : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Fetches rated tourist attractions in any destination city via Google Places API (New).
- * Optional `customQuery` lets travellers search for specific temples, viewpoints, museums, etc.
+ * Fetches comprehensive tourist attraction points in any destination city via Google Places API (New).
+ * On initial destination load, queries 4 complementary categories (top landmarks, temples/forts/museums,
+ * viewpoints/waterfalls/parks, and local markets/ghats/beaches) so nearly every major attraction point
+ * in the city is covered while staying cached in sessionStorage.
  */
 export async function fetchGoogleDestinationAttractions(
   cityName: string,
@@ -419,43 +494,74 @@ export async function fetchGoogleDestinationAttractions(
 ): Promise<Attraction[]> {
   const cleanCity = cityName.trim();
   const cleanSearch = (customQuery || '').trim();
+  if (!cleanCity) return [];
   const cacheKey = `${destinationId}:${cleanCity.toLowerCase()}:${cleanSearch.toLowerCase()}`;
   const cached = googleAttractionsCache.get(cacheKey);
   if (cached) return cached;
 
-  const textQuery = cleanSearch
-    ? `${cleanSearch} in ${cleanCity}, India`
-    : `top tourist attractions in ${cleanCity}, India`;
+  const sessionKey = `travking_gattrs_v3_${cacheKey}`;
+  const sessionCached = readSessionCache<Attraction[]>(sessionKey);
+  if (sessionCached && sessionCached.length > 0) {
+    googleAttractionsCache.set(cacheKey, sessionCached);
+    return sessionCached;
+  }
 
   try {
-    const res = await fetch('/api/gmaps/places:searchText', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-FieldMask':
-          'places.id,places.displayName,places.formattedAddress,places.shortFormattedAddress,places.location,places.rating,places.userRatingCount,places.types,places.primaryTypeDisplayName,places.editorialSummary,places.googleMapsUri',
-      },
-      body: JSON.stringify({
-        textQuery,
-        ...(cleanSearch ? {} : { includedType: 'tourist_attraction' }),
-        regionCode: 'IN',
-        languageCode: 'en',
-        maxResultCount: cleanSearch ? 8 : 10,
-      }),
+    const batches = cleanSearch
+      ? [await queryGoogleAttractionBatch(`${cleanSearch} in ${cleanCity}, India`, 16, false)]
+      : await Promise.all([
+          queryGoogleAttractionBatch(
+            `top tourist attractions famous sightseeing spots in ${cleanCity}, India`,
+            20,
+            true
+          ),
+          queryGoogleAttractionBatch(
+            `famous temples palaces forts heritage monuments museums in ${cleanCity}, India`,
+            20,
+            false
+          ),
+          queryGoogleAttractionBatch(
+            `scenic viewpoints hills lakes waterfalls botanical gardens parks in ${cleanCity}, India`,
+            20,
+            false
+          ),
+          queryGoogleAttractionBatch(
+            `famous markets bazaars ghats beaches cultural landmarks in ${cleanCity}, India`,
+            16,
+            false
+          ),
+        ]);
+
+    const seenIds = new Set<string>();
+    const seenNames = new Set<string>();
+    const rawPlaces: NonNullable<PlacesTextSearchResponse['places']> = [];
+
+    batches.flat().forEach((p) => {
+      const name = (p.displayName?.text || '').trim();
+      const normName = name.toLowerCase();
+      const types = p.types || [];
+      const isPureLodging =
+        types.includes('lodging') &&
+        !types.some((t) =>
+          ['tourist_attraction', 'historical_place', 'museum', 'monument'].includes(t)
+        );
+      if (
+        !p.id ||
+        !name ||
+        isPureLodging ||
+        typeof p.location?.latitude !== 'number' ||
+        typeof p.location?.longitude !== 'number'
+      ) {
+        return;
+      }
+      if (!seenIds.has(p.id) && !seenNames.has(normName)) {
+        seenIds.add(p.id);
+        seenNames.add(normName);
+        rawPlaces.push(p);
+      }
     });
 
-    if (!res.ok) return [];
-    const json = (await res.json()) as PlacesTextSearchResponse;
-    const rawPlaces = Array.isArray(json.places) ? json.places : [];
-
     const mapped: Attraction[] = rawPlaces
-      .filter(
-        (p) =>
-          p.id &&
-          p.displayName?.text &&
-          typeof p.location?.latitude === 'number' &&
-          typeof p.location?.longitude === 'number'
-      )
       .map((p): Attraction => {
         const name = p.displayName!.text!;
         const types = p.types || [];
@@ -495,10 +601,12 @@ export async function fetchGoogleDestinationAttractions(
               name + ' ' + cleanCity
             )}&query_place_id=${encodeURIComponent(p.id!)}`,
         };
-      });
+      })
+      .sort((a, b) => (b.userRatingCount || 0) - (a.userRatingCount || 0));
 
     if (mapped.length > 0) {
       googleAttractionsCache.set(cacheKey, mapped);
+      writeSessionCache(sessionKey, mapped);
     }
     return mapped;
   } catch {
@@ -905,4 +1013,288 @@ export async function fetchLiveHotelRates(
   } catch {
     return { live: false, rates: [] };
   }
+}
+
+const REVIEW_INTEL_BASE_FIELDS =
+  'places.id,places.displayName,places.shortFormattedAddress,places.formattedAddress,places.rating,places.userRatingCount,places.priceLevel,places.priceRange,places.googleMapsUri';
+const REVIEW_INTEL_EXTENDED_FIELDS = `${REVIEW_INTEL_BASE_FIELDS},places.reviews`;
+let useBaseReviewIntelFieldsOnly = false;
+
+async function queryPlacesWithOptionalReviews(
+  textQuery: string,
+  maxResultCount = 10
+): Promise<NonNullable<PlacesTextSearchResponse['places']>> {
+  const exec = async (mask: string) =>
+    fetch('/api/gmaps/places:searchText', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-FieldMask': mask,
+      },
+      body: JSON.stringify({
+        textQuery,
+        regionCode: 'IN',
+        languageCode: 'en',
+        maxResultCount,
+      }),
+    });
+
+  try {
+    let res = await exec(
+      useBaseReviewIntelFieldsOnly
+        ? REVIEW_INTEL_BASE_FIELDS
+        : REVIEW_INTEL_EXTENDED_FIELDS
+    );
+    if (res.status === 400 && !useBaseReviewIntelFieldsOnly) {
+      useBaseReviewIntelFieldsOnly = true;
+      res = await exec(REVIEW_INTEL_BASE_FIELDS);
+    }
+    if (!res.ok) return [];
+    const json = (await res.json()) as PlacesTextSearchResponse;
+    return Array.isArray(json.places) ? json.places : [];
+  } catch {
+    return [];
+  }
+}
+
+function extractInrValuesFromReviewText(text: string): number[] {
+  const found: number[] = [];
+  const p1 = /(?:₹|rs\.?|inr)\s*([1-9]\d{1,3})/gi;
+  const p2 = /\b([1-9]\d{1,2})\s*(?:rupees|rs\b|\/-\b|per\s*(?:person|plate|meal|thali|head|ride|ticket|km))/gi;
+  let m: RegExpExecArray | null;
+  while ((m = p1.exec(text)) !== null) {
+    const val = Number(m[1]);
+    if (!Number.isNaN(val) && val >= 15 && val <= 900) found.push(val);
+  }
+  while ((m = p2.exec(text)) !== null) {
+    const val = Number(m[1]);
+    if (!Number.isNaN(val) && val >= 15 && val <= 900) found.push(val);
+  }
+  return Array.from(new Set(found));
+}
+
+function average(nums: number[]): number | null {
+  if (nums.length === 0) return null;
+  return Math.round(nums.reduce((a, b) => a + b, 0) / nums.length);
+}
+
+/**
+ * Fetches budget food places (breakfast/lunch/dinner) and local transit stands
+ * (city bus & auto-rickshaw) from Google Maps Places API (New), parses real Google
+ * Maps review price mentions & price levels, updates city bus/auto/breakfast/lunch/dinner
+ * estimates, and enforces a strict <= ₹500 cap for Lunch + Dinner per person per day.
+ */
+export async function fetchBudgetDiningAndTransitFromGoogleReviews(
+  cityName: string,
+  destinationId: string
+): Promise<ReviewBasedBudgetIntel> {
+  const cleanCity = cityName.trim() || 'India';
+  const cacheKey = `${destinationId}:${cleanCity.toLowerCase()}`;
+  const cached = reviewBudgetIntelCache.get(cacheKey);
+  if (cached) return cached;
+
+  const sessionKey = `travking_greview_budget_v2_${cacheKey}`;
+  const sessionCached = readSessionCache<ReviewBasedBudgetIntel>(sessionKey);
+  if (sessionCached) {
+    reviewBudgetIntelCache.set(cacheKey, sessionCached);
+    return sessionCached;
+  }
+
+  const [diningPlaces, transitPlaces] = await Promise.all([
+    queryPlacesWithOptionalReviews(
+      `budget breakfast lunch dinner thali veg restaurant street food in ${cleanCity}, India`,
+      10
+    ),
+    queryPlacesWithOptionalReviews(
+      `city bus stand local bus station auto rickshaw stand in ${cleanCity}, India`,
+      8
+    ),
+  ]);
+
+  const breakfastSamples: number[] = [];
+  const lunchSamples: number[] = [];
+  const dinnerSamples: number[] = [];
+  const cityBusSamples: number[] = [];
+  const autoSamples: number[] = [];
+  const snippets: GoogleReviewSnippet[] = [];
+
+  let inexpensiveCount = 0;
+  let moderateCount = 0;
+
+  diningPlaces.forEach((p) => {
+    if (p.priceLevel === 'PRICE_LEVEL_INEXPENSIVE') inexpensiveCount++;
+    else if (p.priceLevel === 'PRICE_LEVEL_MODERATE') moderateCount++;
+
+    const startUnits = Number(p.priceRange?.startPrice?.units);
+    if (
+      p.priceRange?.startPrice?.currencyCode === 'INR' &&
+      !Number.isNaN(startUnits) &&
+      startUnits >= 40 &&
+      startUnits <= 350
+    ) {
+      lunchSamples.push(Math.min(260, Math.round(startUnits)));
+    }
+
+    (p.reviews || []).forEach((rev) => {
+      const txt = (rev.text?.text || rev.originalText?.text || '').trim();
+      if (!txt) return;
+      const amounts = extractInrValuesFromReviewText(txt);
+      const lower = txt.toLowerCase();
+
+      amounts.forEach((amt) => {
+        if (/breakfast|idli|dosa|poha|paratha|chai|tiffin|morning|nashta/.test(lower) && amt <= 160) {
+          breakfastSamples.push(amt);
+        } else if (/dinner|supper|night|biryani/.test(lower) && amt >= 80 && amt <= 320) {
+          dinnerSamples.push(amt);
+        } else if (/lunch|thali|meal|meals|plate|combo|buffet|dhaba|veg/.test(lower) && amt >= 70 && amt <= 320) {
+          lunchSamples.push(amt);
+        } else if (amt >= 50 && amt <= 130) {
+          breakfastSamples.push(amt);
+        } else if (amt > 130 && amt <= 280) {
+          lunchSamples.push(amt);
+        }
+      });
+
+      if (
+        snippets.length < 4 &&
+        (amounts.length > 0 ||
+          /cheap|budget|affordable|reasonable|thali|breakfast|lunch|dinner/.test(lower))
+      ) {
+        snippets.push({
+          placeName: p.displayName?.text || cleanCity,
+          category: 'dining',
+          rating: rev.rating || p.rating,
+          authorName: rev.authorAttribution?.displayName,
+          relativeTime: rev.relativePublishTimeDescription,
+          text: txt.length > 180 ? `${txt.slice(0, 177)}...` : txt,
+          extractedInrAmounts: amounts,
+          googleMapsUri: p.googleMapsUri,
+        });
+      }
+    });
+  });
+
+  transitPlaces.forEach((p) => {
+    (p.reviews || []).forEach((rev) => {
+      const txt = (rev.text?.text || rev.originalText?.text || '').trim();
+      if (!txt) return;
+      const amounts = extractInrValuesFromReviewText(txt);
+      const lower = txt.toLowerCase();
+
+      amounts.forEach((amt) => {
+        if (/auto|rickshaw|shared|tuk|meter/.test(lower)) {
+          // Single short hop fares ₹25-₹120 scale across ~3 daily hops
+          const daily = amt <= 120 ? Math.min(420, Math.max(180, amt * 3)) : Math.min(480, amt);
+          autoSamples.push(daily);
+        } else if (/bus|ksrtc|bmtc|metro|shuttle|pass|ticket|local/.test(lower)) {
+          const daily = amt <= 60 ? Math.min(150, Math.max(60, amt * 3)) : Math.min(160, amt);
+          cityBusSamples.push(daily);
+        }
+      });
+
+      if (
+        snippets.length < 6 &&
+        (/bus|auto|rickshaw|metro|stand|fare|frequent|cheap|easy/.test(lower) ||
+          amounts.length > 0)
+      ) {
+        snippets.push({
+          placeName: p.displayName?.text || cleanCity,
+          category: 'transit',
+          rating: rev.rating || p.rating,
+          authorName: rev.authorAttribution?.displayName,
+          relativeTime: rev.relativePublishTimeDescription,
+          text: txt.length > 180 ? `${txt.slice(0, 177)}...` : txt,
+          extractedInrAmounts: amounts,
+          googleMapsUri: p.googleMapsUri,
+        });
+      }
+    });
+  });
+
+  // Calibrate defaults from priceLevel if review numbers weren't explicit
+  const isVeryBudget = inexpensiveCount >= moderateCount;
+  const baseBreakfast = isVeryBudget ? 80 : 100;
+  const baseLunch = isVeryBudget ? 190 : 220;
+  const baseDinner = isVeryBudget ? 220 : 250;
+
+  let breakfastPerPersonINR = average(breakfastSamples) ?? baseBreakfast;
+  breakfastPerPersonINR = Math.min(140, Math.max(60, Math.round(breakfastPerPersonINR / 10) * 10));
+
+  let lunchPerPersonINR = average(lunchSamples) ?? baseLunch;
+  let dinnerPerPersonINR = average(dinnerSamples) ?? baseDinner;
+
+  lunchPerPersonINR = Math.min(260, Math.max(120, Math.round(lunchPerPersonINR / 10) * 10));
+  dinnerPerPersonINR = Math.min(260, Math.max(140, Math.round(dinnerPerPersonINR / 10) * 10));
+
+  // Hard cap rule: Lunch + Dinner for 1 person <= ₹500 max/day
+  const rawLD = lunchPerPersonINR + dinnerPerPersonINR;
+  if (rawLD > 500) {
+    const ratio = 500 / rawLD;
+    lunchPerPersonINR = Math.round((lunchPerPersonINR * ratio) / 10) * 10;
+    dinnerPerPersonINR = Math.min(500 - lunchPerPersonINR, 260);
+  }
+  const lunchPlusDinnerPerPersonINR = Math.min(
+    500,
+    lunchPerPersonINR + dinnerPerPersonINR
+  );
+
+  let cityBusDailyINR = average(cityBusSamples) ?? 90;
+  cityBusDailyINR = Math.min(150, Math.max(60, Math.round(cityBusDailyINR / 10) * 10));
+
+  let autoDailyINR = average(autoSamples) ?? 300;
+  autoDailyINR = Math.min(450, Math.max(180, Math.round(autoDailyINR / 10) * 10));
+
+  const budgetEateries: ReviewEateryPlace[] = diningPlaces
+    .filter((p) => p.id && p.displayName?.text)
+    .slice(0, 6)
+    .map((p) => {
+      const startUnits = Number(p.priceRange?.startPrice?.units);
+      const priceLabel =
+        p.priceRange?.startPrice?.currencyCode === 'INR' && !Number.isNaN(startUnits)
+          ? `~₹${Math.round(startUnits)}/meal`
+          : p.priceLevel === 'PRICE_LEVEL_INEXPENSIVE'
+          ? 'Budget (₹100–₹220)'
+          : 'Moderate (₹180–₹250)';
+      return {
+        id: `eatery-${p.id}`,
+        name: p.displayName!.text!,
+        rating: typeof p.rating === 'number' ? Number(p.rating.toFixed(1)) : undefined,
+        userRatingCount: p.userRatingCount,
+        neighbourhood:
+          p.shortFormattedAddress ||
+          (p.formattedAddress || cleanCity).split(',').slice(0, 2).join(', '),
+        priceLabel,
+        googleMapsUri: p.googleMapsUri,
+      };
+    });
+
+  const hasLiveSignals =
+    snippets.length > 0 || budgetEateries.length > 0 || transitPlaces.length > 0;
+
+  const result: ReviewBasedBudgetIntel = {
+    destinationId,
+    cityName: cleanCity,
+    source: hasLiveSignals ? 'google_reviews' : 'city_baseline',
+    breakfastPerPersonINR,
+    lunchPerPersonINR,
+    dinnerPerPersonINR,
+    lunchPlusDinnerPerPersonINR,
+    totalDailyMealsPerPersonINR: breakfastPerPersonINR + lunchPlusDinnerPerPersonINR,
+    cityBusDailyINR,
+    autoDailyINR,
+    localTransitSummary:
+      cityBusSamples.length > 0 || autoSamples.length > 0
+        ? `Updated from ${transitPlaces.length} Google Maps transit reviews: City Bus ~₹${cityBusDailyINR}/pax/day · Shared/Metered Auto ~₹${autoDailyINR}/day.`
+        : `Calibrated for ${cleanCity}: City Bus pass/hops ~₹${cityBusDailyINR}/pax/day · Auto-Rickshaw hops ~₹${autoDailyINR}/day.`,
+    diningSummary:
+      hasLiveSignals
+        ? `Derived from ${diningPlaces.length} Google Maps budget eateries in ${cleanCity}: Breakfast ~₹${breakfastPerPersonINR} · Lunch ₹${lunchPerPersonINR} + Dinner ₹${dinnerPerPersonINR} (₹${lunchPlusDinnerPerPersonINR}/day, capped at ≤₹500/pax).`
+        : `Calibrated budget meals in ${cleanCity}: Breakfast ~₹${breakfastPerPersonINR} · Lunch ₹${lunchPerPersonINR} + Dinner ₹${dinnerPerPersonINR} (₹${lunchPlusDinnerPerPersonINR}/day, max ₹500 cap).`,
+    budgetEateries,
+    snippets,
+  };
+
+  reviewBudgetIntelCache.set(cacheKey, result);
+  writeSessionCache(sessionKey, result);
+  return result;
 }

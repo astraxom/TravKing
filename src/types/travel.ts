@@ -353,3 +353,42 @@ export interface WishlistItem {
   priceLabel?: string;
   addedAt: string;
 }
+
+export interface GoogleReviewSnippet {
+  placeName: string;
+  category: 'dining' | 'transit';
+  rating?: number;
+  authorName?: string;
+  relativeTime?: string;
+  text: string;
+  extractedInrAmounts: number[];
+  googleMapsUri?: string;
+}
+
+export interface ReviewEateryPlace {
+  id: string;
+  name: string;
+  rating?: number;
+  userRatingCount?: number;
+  neighbourhood: string;
+  priceLabel: string;
+  googleMapsUri?: string;
+}
+
+export interface ReviewBasedBudgetIntel {
+  destinationId: string;
+  cityName: string;
+  source: 'google_reviews' | 'city_baseline';
+  breakfastPerPersonINR: number;
+  lunchPerPersonINR: number;
+  dinnerPerPersonINR: number;
+  /** Enforced hard ceiling: lunchPerPersonINR + dinnerPerPersonINR <= 500 */
+  lunchPlusDinnerPerPersonINR: number;
+  totalDailyMealsPerPersonINR: number;
+  cityBusDailyINR: number;
+  autoDailyINR: number;
+  localTransitSummary: string;
+  diningSummary: string;
+  budgetEateries: ReviewEateryPlace[];
+  snippets: GoogleReviewSnippet[];
+}

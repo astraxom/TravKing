@@ -274,26 +274,26 @@ export const HotelsPage: React.FC = () => {
   };
 
   return (
-    <main className="min-h-screen bg-[#f3e3d6] py-10">
+    <main className="min-h-screen bg-[#0e0904] py-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#a8823c]">
-              <Building2 className="h-4 w-4 text-[#7a1c1a]" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#e7bd64]">
+              <Building2 className="h-4 w-4 text-[#e7bd64]" />
               <span>Centrally Located Stays · Proximity Scored</span>
             </div>
-            <h1 className="font-display text-3xl font-bold text-[#2a1210]">
+            <h1 className="font-display text-3xl font-bold text-[#f5f4f7]">
               Explore Hotels &amp; Stays
             </h1>
-            <p className="text-sm text-[#6e5a52]">
+            <p className="text-sm text-[#a9a29a]">
               Filter by budget, star rating, location, facilities, and property
               type — compare stays side by side.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-xs font-semibold text-[#6e5a52]">
+            <label className="text-xs font-semibold text-[#a9a29a]">
               Sort by:
             </label>
             <select
@@ -303,7 +303,7 @@ export const HotelsPage: React.FC = () => {
                   e.target.value as 'proximity' | 'price_asc' | 'rating'
                 )
               }
-              className="stone-panel rounded-xl px-3 py-2 text-xs font-semibold text-[#2a1210]"
+              className="stone-panel rounded-xl px-3 py-2 text-xs font-semibold text-[#f5f4f7]"
             >
               <option value="proximity">Closest to Attractions</option>
               <option value="price_asc">Price: Low to High</option>
@@ -314,16 +314,16 @@ export const HotelsPage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
           {/* Left Filter Sidebar */}
-          <aside className="md:col-span-4 lg:col-span-3 rounded-2xl bg-[#f7f2e9] border border-[#b8924a]/40 p-5 space-y-5 md:sticky md:top-24 shadow-2xs">
-            <div className="flex items-center justify-between pb-3 border-b border-[#b8924a]/30">
-              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#7a1c1a]">
-                <Filter className="h-4 w-4 text-[#c7483b]" />
+          <aside className="md:col-span-4 lg:col-span-3 rounded-2xl bg-[#151210] border border-[#a56e36]/40 p-5 space-y-5 md:sticky md:top-24 shadow-2xs">
+            <div className="flex items-center justify-between pb-3 border-b border-[#a56e36]/30">
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#e7bd64]">
+                <Filter className="h-4 w-4 text-[#e7bd64]" />
                 <span>Filters</span>
               </div>
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-semibold text-[#c7483b] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#e7bd64] hover:underline cursor-pointer"
               >
                 Reset
               </button>
@@ -337,13 +337,13 @@ export const HotelsPage: React.FC = () => {
                 mode="destination"
                 value={citySearchText}
                 placeholder="Any Indian city for OYO..."
-                inputClassName="stone-panel w-full rounded-xl py-2 text-xs font-semibold text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                inputClassName="stone-panel w-full rounded-xl py-2 text-xs font-semibold text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
                 onChangeText={setCitySearchText}
                 onSelectCity={handleSelectGoogleCity}
               />
 
               <div>
-                <label className="block text-xs font-semibold text-[#6e5a52] mb-1.5">
+                <label className="block text-xs font-semibold text-[#a9a29a] mb-1.5">
                   Location / Curated City
                 </label>
                 <select
@@ -352,7 +352,7 @@ export const HotelsPage: React.FC = () => {
                     setDestinationId(e.target.value);
                     setCustomCityDest(null);
                   }}
-                  className="stone-panel w-full rounded-xl px-3 py-2 text-xs font-semibold text-[#2a1210]"
+                  className="stone-panel w-full rounded-xl px-3 py-2 text-xs font-semibold text-[#f5f4f7]"
                 >
                   <option value="All">All Destinations + Google Maps</option>
                   {customCityDest && (
@@ -368,12 +368,12 @@ export const HotelsPage: React.FC = () => {
                 </select>
               </div>
 
-              <label className="flex items-center gap-2 rounded-xl bg-[#efe0cf] border border-[#b8924a]/40 px-3 py-2 text-xs font-bold text-[#7a1c1a] cursor-pointer">
+              <label className="flex items-center gap-2 rounded-xl bg-[#282420] border border-[#a56e36]/40 px-3 py-2 text-xs font-bold text-[#e7bd64] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={oyoOnlyFilter}
                   onChange={(e) => setOyoOnlyFilter(e.target.checked)}
-                  className="accent-[#c7483b]"
+                  className="accent-[#e7bd64]"
                 />
                 <span>Target OYO Hotels Only</span>
               </label>
@@ -381,12 +381,12 @@ export const HotelsPage: React.FC = () => {
 
             {/* Budget Slider */}
             <div>
-              <div className="flex items-center justify-between text-xs font-semibold text-[#6e5a52] mb-1.5">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#a9a29a] mb-1.5">
                 <span className="inline-flex items-center gap-1">
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#7a1c1a]" />
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#e7bd64]" />
                   Max / night
                 </span>
-                <span className="text-[#7a1c1a] font-bold">{formatINR(maxPrice)}</span>
+                <span className="text-[#e7bd64] font-bold">{formatINR(maxPrice)}</span>
               </div>
               <input
                 type="range"
@@ -395,9 +395,9 @@ export const HotelsPage: React.FC = () => {
                 step={250}
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(Number(e.target.value))}
-                className="w-full accent-[#7a1c1a] cursor-pointer"
+                className="w-full accent-[#e7bd64] cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] text-[#6e5a52]">
+              <div className="flex justify-between text-[10px] text-[#a9a29a]">
                 <span>₹1,400</span>
                 <span>₹8,500+</span>
               </div>
@@ -405,7 +405,7 @@ export const HotelsPage: React.FC = () => {
 
             {/* Hotel Rating */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#6e5a52]">
+              <div className="text-xs font-semibold text-[#a9a29a]">
                 Hotel Star Rating
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -416,8 +416,8 @@ export const HotelsPage: React.FC = () => {
                     onClick={() => setMinStars(star)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
                       minStars === star
-                        ? 'border-[#7a1c1a] bg-[#7a1c1a] text-[#f7f2e9]'
-                        : 'border-[#b8924a]/35 bg-[#fbf6ee] text-[#6e5a52] hover:border-[#7a1c1a]'
+                        ? 'border-[#e7bd64] bg-[#e7bd64] text-[#0e0904]'
+                        : 'border-[#a56e36]/35 bg-[#1d1712] text-[#a9a29a] hover:border-[#e7bd64]'
                     }`}
                   >
                     {star === 0 ? 'Any' : `${star}+ ★`}
@@ -428,7 +428,7 @@ export const HotelsPage: React.FC = () => {
 
             {/* Guest Score */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#6e5a52]">
+              <div className="text-xs font-semibold text-[#a9a29a]">
                 Guest Review Score
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -439,8 +439,8 @@ export const HotelsPage: React.FC = () => {
                     onClick={() => setMinGuestScore(score)}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer ${
                       minGuestScore === score
-                        ? 'border-[#7a1c1a] bg-[#7a1c1a] text-[#f7f2e9]'
-                        : 'border-[#b8924a]/35 bg-[#fbf6ee] text-[#6e5a52] hover:border-[#7a1c1a]'
+                        ? 'border-[#e7bd64] bg-[#e7bd64] text-[#0e0904]'
+                        : 'border-[#a56e36]/35 bg-[#1d1712] text-[#a9a29a] hover:border-[#e7bd64]'
                     }`}
                   >
                     {score === 0 ? 'All' : `${score}+`}
@@ -451,20 +451,20 @@ export const HotelsPage: React.FC = () => {
 
             {/* Property Type */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#6e5a52]">
+              <div className="text-xs font-semibold text-[#a9a29a]">
                 Property Type
               </div>
               <div className="space-y-1.5">
                 {PROPERTY_TYPES.map((pt) => (
                   <label
                     key={pt}
-                    className="flex items-center gap-2 text-xs text-[#2a1210] cursor-pointer"
+                    className="flex items-center gap-2 text-xs text-[#f5f4f7] cursor-pointer"
                   >
                     <input
                       type="checkbox"
                       checked={selectedPropertyTypes.includes(pt)}
                       onChange={() => togglePropertyType(pt)}
-                      className="accent-[#7a1c1a]"
+                      className="accent-[#e7bd64]"
                     />
                     <span>{pt}</span>
                   </label>
@@ -474,20 +474,20 @@ export const HotelsPage: React.FC = () => {
 
             {/* Facilities */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#6e5a52]">
+              <div className="text-xs font-semibold text-[#a9a29a]">
                 Facilities
               </div>
               <div className="space-y-1.5">
                 {ALL_FACILITIES.map((fac) => (
                   <label
                     key={fac}
-                    className="flex items-center gap-2 text-xs text-[#2a1210] cursor-pointer"
+                    className="flex items-center gap-2 text-xs text-[#f5f4f7] cursor-pointer"
                   >
                     <input
                       type="checkbox"
                       checked={selectedFacilities.includes(fac)}
                       onChange={() => toggleFacility(fac)}
-                      className="accent-[#7a1c1a]"
+                      className="accent-[#e7bd64]"
                     />
                     <span>{fac}</span>
                   </label>
@@ -500,10 +500,10 @@ export const HotelsPage: React.FC = () => {
           <div className="md:col-span-8 lg:col-span-9 space-y-6">
             {/* Compare Drawer */}
             {comparedHotels.length > 0 && (
-              <div className="rounded-2xl border border-[#b8924a]/45 bg-[#f7f2e9] p-4 shadow-sm space-y-3">
+              <div className="rounded-2xl border border-[#a56e36]/45 bg-[#151210] p-4 shadow-sm space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="inline-flex items-center gap-2 text-xs font-bold text-[#7a1c1a]">
-                    <Columns className="h-4 w-4 text-[#c7483b]" />
+                  <div className="inline-flex items-center gap-2 text-xs font-bold text-[#e7bd64]">
+                    <Columns className="h-4 w-4 text-[#e7bd64]" />
                     <span>
                       Comparing {comparedHotels.length} Stays (Max 3)
                     </span>
@@ -511,7 +511,7 @@ export const HotelsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setCompareIds([])}
-                    className="text-xs text-[#6e5a52] hover:text-rose-700 cursor-pointer"
+                    className="text-xs text-[#a9a29a] hover:text-rose-300 cursor-pointer"
                   >
                     Clear Compare
                   </button>
@@ -520,7 +520,7 @@ export const HotelsPage: React.FC = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-[#b8924a]/30 text-[#6e5a52]">
+                      <tr className="border-b border-[#a56e36]/30 text-[#a9a29a]">
                         <th className="py-2 pr-3">Property</th>
                         <th className="py-2 px-3">Rate / Night</th>
                         <th className="py-2 px-3">Avg Attraction Dist.</th>
@@ -530,14 +530,14 @@ export const HotelsPage: React.FC = () => {
                     </thead>
                     <tbody>
                       {comparedHotels.map((c) => (
-                        <tr key={c.hotel.id} className="border-b border-[#b8924a]/20">
-                          <td className="py-2 pr-3 font-bold text-[#2a1210]">
+                        <tr key={c.hotel.id} className="border-b border-[#a56e36]/20">
+                          <td className="py-2 pr-3 font-bold text-[#f5f4f7]">
                             {c.hotel.name}
                           </td>
                           <td className="py-2 px-3 font-semibold">
                             {formatINR(c.hotel.pricePerNightINR)}
                           </td>
-                          <td className="py-2 px-3 text-[#15803D] font-semibold">
+                          <td className="py-2 px-3 text-[#4ade80] font-semibold">
                             {c.avgDistanceKm} km
                           </td>
                           <td className="py-2 px-3">{c.hotel.guestScore}/5</td>
@@ -545,7 +545,7 @@ export const HotelsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => toggleCompare(c.hotel.id)}
-                              className="text-[#6e5a52] hover:text-rose-700 cursor-pointer"
+                              className="text-[#a9a29a] hover:text-rose-300 cursor-pointer"
                             >
                               <X className="h-4 w-4" />
                             </button>
@@ -558,10 +558,10 @@ export const HotelsPage: React.FC = () => {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6e5a52]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#a9a29a]">
               <span className="inline-flex items-center gap-2">
                 {loadingGoogleHotels && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#c7483b]" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#e7bd64]" />
                 )}
                 <span>
                   Showing <strong>{scoredHotels.length}</strong> properties (
@@ -572,14 +572,14 @@ export const HotelsPage: React.FC = () => {
             </div>
 
             {scoredHotels.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-[#b8924a]/45 bg-[#f7f2e9] p-12 text-center space-y-3">
-                <h2 className="font-display text-lg font-bold text-[#2a1210]">
+              <div className="rounded-3xl border border-dashed border-[#a56e36]/45 bg-[#151210] p-12 text-center space-y-3">
+                <h2 className="font-display text-lg font-bold text-[#f5f4f7]">
                   No hotels match your current filter selection
                 </h2>
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="rounded-xl bg-[#7a1c1a] px-5 py-2.5 text-xs font-semibold text-[#f7f2e9] cursor-pointer"
+                  className="rounded-xl bg-[#e7bd64] px-5 py-2.5 text-xs font-semibold text-[#0e0904] cursor-pointer"
                 >
                   Clear All Filters
                 </button>
@@ -662,8 +662,8 @@ export const HotelsPage: React.FC = () => {
                         onClick={() => toggleCompare(item.hotel.id)}
                         className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
                           isComparing
-                            ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                            : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#6e5a52] hover:border-[#7a1c1a] hover:text-[#7a1c1a]'
+                            ? 'bg-[#e7bd64] text-[#0e0904]'
+                            : 'bg-[#151210] border border-[#a56e36]/40 text-[#a9a29a] hover:border-[#e7bd64] hover:text-[#e7bd64]'
                         }`}
                       >
                         <Check className="h-3 w-3" />
@@ -680,7 +680,7 @@ export const HotelsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setVisibleLimit((prev) => prev + 14)}
-                    className="rounded-xl border border-[#b8924a]/50 bg-[#f7f2e9] px-5 py-2.5 text-xs font-bold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                    className="rounded-xl border border-[#a56e36]/50 bg-[#151210] px-5 py-2.5 text-xs font-bold text-[#e7bd64] hover:bg-[#282420] cursor-pointer"
                   >
                     Show More Hotels ({scoredHotels.length - visibleLimit} remaining)
                   </button>

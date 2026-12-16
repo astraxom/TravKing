@@ -137,11 +137,11 @@ export const BookingCheckoutModal: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-label="Travking Booking Review & Checkout"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e0904]/80 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-2xl rounded-2xl bg-[#f7f2e9] border border-[#b8924a]/45 shadow-2xl overflow-hidden my-auto">
+      <div className="relative w-full max-w-2xl rounded-2xl bg-[#151210] border border-[#a56e36]/45 shadow-2xl overflow-hidden my-auto">
         {/* Top Bar */}
-        <div className="bg-[#7a1c1a] px-6 py-4 text-[#f7f2e9] flex items-center justify-between">
+        <div className="bg-[#1b1611] border-b border-[#a56e36]/40 px-6 py-4 text-[#f5f4f7] flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
               <h2 className="font-display text-lg font-bold">
@@ -149,11 +149,11 @@ export const BookingCheckoutModal: React.FC = () => {
                 {step === 'payment' && 'Secure Payment Integration Placeholder'}
                 {step === 'confirmed' && 'Prototype Booking Saved'}
               </h2>
-              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#e0b860]">
+              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#f7e6c4]">
                 Sample Prototype
               </span>
             </div>
-            <p className="text-xs text-[#f7f2e9]/80 mt-0.5">
+            <p className="text-xs text-[#f5f4f7]/80 mt-0.5">
               {activeBookingIntent.title}
             </p>
           </div>
@@ -161,14 +161,14 @@ export const BookingCheckoutModal: React.FC = () => {
             type="button"
             onClick={closeBookingCheckout}
             aria-label="Close booking dialog"
-            className="rounded-full p-1.5 text-[#f7f2e9] hover:bg-white/15 cursor-pointer"
+            className="rounded-full p-1.5 text-[#f5f4f7] hover:bg-white/15 cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Stepper */}
-        <div className="grid grid-cols-3 border-b border-[#b8924a]/35 bg-[#f3e3d6] text-xs font-semibold">
+        <div className="grid grid-cols-3 border-b border-[#a56e36]/35 bg-[#0e0904] text-xs font-semibold">
           {[
             { key: 'review', label: '1. Review & Details' },
             { key: 'payment', label: '2. Payment Placeholder' },
@@ -183,10 +183,10 @@ export const BookingCheckoutModal: React.FC = () => {
                 key={s.key}
                 className={`py-2.5 text-center border-b-2 text-[11px] ${
                   active
-                    ? 'border-[#7a1c1a] text-[#7a1c1a] bg-[#f7f2e9] font-bold'
+                    ? 'border-[#e7bd64] text-[#e7bd64] bg-[#151210] font-bold'
                     : passed
-                    ? 'border-[#15803D] text-[#15803D]'
-                    : 'border-transparent text-[#6e5a52]'
+                    ? 'border-[#4ade80] text-[#4ade80]'
+                    : 'border-transparent text-[#a9a29a]'
                 }`}
               >
                 {s.label}
@@ -197,7 +197,7 @@ export const BookingCheckoutModal: React.FC = () => {
 
         <div className="p-5 sm:p-6 max-h-[78vh] overflow-y-auto space-y-5">
           {error && (
-            <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700 font-medium">
+            <div className="flex items-start gap-2 rounded-xl bg-[#f5f4f7]/90 border border-rose-500/40 px-3.5 py-2.5 text-xs text-rose-300 font-medium">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -205,19 +205,19 @@ export const BookingCheckoutModal: React.FC = () => {
 
           {step === 'review' && (
             <form onSubmit={handleContinueToPayment} className="space-y-5">
-              <div className="rounded-xl border border-[#b8924a]/35 bg-[#fbf6ee] p-4 space-y-2">
+              <div className="rounded-xl border border-[#a56e36]/35 bg-[#1d1712] p-4 space-y-2">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="text-sm font-bold text-[#2a1210]">
+                    <div className="text-sm font-bold text-[#f5f4f7]">
                       {activeBookingIntent.title}
                     </div>
-                    <div className="text-xs text-[#6e5a52] mt-0.5">
+                    <div className="text-xs text-[#a9a29a] mt-0.5">
                       {activeBookingIntent.subtitle}
                     </div>
                   </div>
                   <DataSourceBadge label="Sample Quote" compact />
                 </div>
-                <div className="flex flex-wrap gap-4 pt-2 border-t border-[#b8924a]/25 text-xs text-[#6e5a52]">
+                <div className="flex flex-wrap gap-4 pt-2 border-t border-[#a56e36]/25 text-xs text-[#a9a29a]">
                   <span>
                     <strong>Date:</strong> {activeBookingIntent.travelDate}
                     {activeBookingIntent.returnOrCheckoutDate
@@ -234,7 +234,7 @@ export const BookingCheckoutModal: React.FC = () => {
               {/* Contact Form */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-[#2a1210] mb-1">
+                  <label className="block text-xs font-semibold text-[#f5f4f7] mb-1">
                     Primary Traveller / Guest Name *
                   </label>
                   <input
@@ -242,11 +242,11 @@ export const BookingCheckoutModal: React.FC = () => {
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="Full name as on ID"
-                    className="w-full rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                    className="w-full rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#2a1210] mb-1">
+                  <label className="block text-xs font-semibold text-[#f5f4f7] mb-1">
                     Contact Email *
                   </label>
                   <input
@@ -254,11 +254,11 @@ export const BookingCheckoutModal: React.FC = () => {
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="w-full rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                    className="w-full rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#2a1210] mb-1">
+                  <label className="block text-xs font-semibold text-[#f5f4f7] mb-1">
                     Mobile Number *
                   </label>
                   <input
@@ -266,19 +266,19 @@ export const BookingCheckoutModal: React.FC = () => {
                     value={contactPhone}
                     onChange={(e) => setContactPhone(e.target.value)}
                     placeholder="+91 98xxx xxxxx"
-                    className="w-full rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                    className="w-full rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
                   />
                 </div>
               </div>
 
               {/* Promo Code */}
-              <div className="rounded-xl border border-[#b8924a]/35 bg-[#fbf6ee] p-4 space-y-2.5">
+              <div className="rounded-xl border border-[#a56e36]/35 bg-[#1d1712] p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2a1210]">
-                    <Tag className="h-3.5 w-3.5 text-[#c7483b]" />
+                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f5f4f7]">
+                    <Tag className="h-3.5 w-3.5 text-[#e7bd64]" />
                     <span>Apply Sample Travel Offer</span>
                   </label>
-                  <span className="text-[11px] text-[#6e5a52]">
+                  <span className="text-[11px] text-[#a9a29a]">
                     Try: MYRULES15 / RAILBUS400 / CENTRAL12
                   </span>
                 </div>
@@ -288,42 +288,42 @@ export const BookingCheckoutModal: React.FC = () => {
                     value={promoCode}
                     onChange={(e) => setPromoCode(e.target.value)}
                     placeholder="Enter promo code"
-                    className="flex-1 rounded-xl border border-[#b8924a]/45 bg-white px-3 py-2 text-sm uppercase focus:border-[#7a1c1a] focus:outline-none"
+                    className="flex-1 rounded-xl border border-[#a56e36]/45 bg-[#1d1712] text-[#f5f4f7] px-3 py-2 text-sm uppercase focus:border-[#e7bd64] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleApplyPromo}
-                    className="rounded-xl bg-[#efe0cf] border border-[#b8924a]/45 text-[#7a1c1a] px-4 py-2 text-xs font-semibold hover:bg-[#7a1c1a] hover:text-[#f7f2e9] cursor-pointer"
+                    className="rounded-xl bg-[#282420] border border-[#a56e36]/45 text-[#e7bd64] px-4 py-2 text-xs font-semibold hover:bg-[#e7bd64] hover:text-[#0e0904] cursor-pointer"
                   >
                     Apply
                   </button>
                 </div>
                 {appliedPromo && (
-                  <p className="text-xs font-semibold text-[#15803D]">
+                  <p className="text-xs font-semibold text-[#4ade80]">
                     Applied {appliedPromo}: saved {formatINR(discountINR)}!
                   </p>
                 )}
               </div>
 
               {/* Fare Breakup */}
-              <div className="rounded-xl border border-[#b8924a]/35 bg-[#fbf6ee] p-4 space-y-2 text-sm">
-                <div className="flex justify-between text-[#6e5a52]">
+              <div className="rounded-xl border border-[#a56e36]/35 bg-[#1d1712] p-4 space-y-2 text-sm">
+                <div className="flex justify-between text-[#a9a29a]">
                   <span>Estimated Base Fare</span>
                   <span>{formatINR(activeBookingIntent.baseFareINR)}</span>
                 </div>
-                <div className="flex justify-between text-[#6e5a52]">
+                <div className="flex justify-between text-[#a9a29a]">
                   <span>Taxes &amp; Platform Fees (Est.)</span>
                   <span>{formatINR(activeBookingIntent.taxesAndFeesINR)}</span>
                 </div>
                 {discountINR > 0 && (
-                  <div className="flex justify-between text-[#15803D] font-medium">
+                  <div className="flex justify-between text-[#4ade80] font-medium">
                     <span>Promo Discount ({appliedPromo})</span>
                     <span>-{formatINR(discountINR)}</span>
                   </div>
                 )}
-                <div className="flex justify-between pt-2 border-t border-[#b8924a]/25 font-display text-base font-bold text-[#2a1210]">
+                <div className="flex justify-between pt-2 border-t border-[#a56e36]/25 font-display text-base font-bold text-[#f5f4f7]">
                   <span>Estimated Total</span>
-                  <span className="text-[#7a1c1a]">{formatINR(finalTotal)}</span>
+                  <span className="text-[#e7bd64]">{formatINR(finalTotal)}</span>
                 </div>
               </div>
 
@@ -331,13 +331,13 @@ export const BookingCheckoutModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={closeBookingCheckout}
-                  className="rounded-xl border border-[#b8924a]/45 px-4 py-2.5 text-sm font-semibold text-[#6e5a52] hover:bg-[#efe0cf] cursor-pointer"
+                  className="rounded-xl border border-[#a56e36]/45 px-4 py-2.5 text-sm font-semibold text-[#a9a29a] hover:bg-[#282420] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#7a1c1a] px-6 py-2.5 text-sm font-semibold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
+                  className="rounded-xl bg-[#e7bd64] px-6 py-2.5 text-sm font-semibold text-[#0e0904] hover:bg-[#f7e6c4] cursor-pointer"
                 >
                   Proceed to Payment Placeholder
                 </button>
@@ -347,9 +347,9 @@ export const BookingCheckoutModal: React.FC = () => {
 
           {step === 'payment' && (
             <div className="space-y-5">
-              <div className="rounded-xl border border-[#b8924a]/45 bg-[#efe0cf] p-4 text-xs sm:text-sm text-[#2a1210] space-y-1">
-                <div className="font-bold flex items-center gap-1.5 text-[#7a1c1a]">
-                  <ShieldCheck className="h-4 w-4 text-[#7a1c1a]" />
+              <div className="rounded-xl border border-[#a56e36]/45 bg-[#282420] p-4 text-xs sm:text-sm text-[#f5f4f7] space-y-1">
+                <div className="font-bold flex items-center gap-1.5 text-[#e7bd64]">
+                  <ShieldCheck className="h-4 w-4 text-[#e7bd64]" />
                   <span>Integration-Ready Payment Gateway Placeholder</span>
                 </div>
                 <p>
@@ -361,7 +361,7 @@ export const BookingCheckoutModal: React.FC = () => {
               </div>
 
               <div className="space-y-2.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-[#6e5a52]">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#a9a29a]">
                   Select Simulated Payment Method
                 </label>
                 {(
@@ -375,8 +375,8 @@ export const BookingCheckoutModal: React.FC = () => {
                     key={method}
                     className={`flex items-center justify-between rounded-xl border p-3.5 cursor-pointer transition-colors ${
                       paymentMethod === method
-                        ? 'border-[#7a1c1a] bg-[#efe0cf]'
-                        : 'border-[#b8924a]/35 bg-[#fbf6ee] hover:bg-[#efe0cf]/50'
+                        ? 'border-[#e7bd64] bg-[#282420]'
+                        : 'border-[#a56e36]/35 bg-[#1d1712] hover:bg-[#282420]/50'
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -385,28 +385,28 @@ export const BookingCheckoutModal: React.FC = () => {
                         name="payMethod"
                         checked={paymentMethod === method}
                         onChange={() => setPaymentMethod(method)}
-                        className="accent-[#7a1c1a]"
+                        className="accent-[#e7bd64]"
                       />
                       <div>
-                        <div className="text-sm font-semibold text-[#2a1210]">
+                        <div className="text-sm font-semibold text-[#f5f4f7]">
                           {method}
                         </div>
-                        <div className="text-xs text-[#6e5a52]">
+                        <div className="text-xs text-[#a9a29a]">
                           Sandbox webhook ready • No real charge
                         </div>
                       </div>
                     </div>
-                    <CreditCard className="h-4 w-4 text-[#c7483b]" />
+                    <CreditCard className="h-4 w-4 text-[#e7bd64]" />
                   </label>
                 ))}
               </div>
 
-              <label className="flex items-start gap-2.5 rounded-xl border border-[#b8924a]/35 bg-[#fbf6ee] p-3.5 text-xs text-[#2a1210] cursor-pointer">
+              <label className="flex items-start gap-2.5 rounded-xl border border-[#a56e36]/35 bg-[#1d1712] p-3.5 text-xs text-[#f5f4f7] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={acknowledgeSandbox}
                   onChange={(e) => setAcknowledgeSandbox(e.target.checked)}
-                  className="mt-0.5 accent-[#7a1c1a]"
+                  className="mt-0.5 accent-[#e7bd64]"
                 />
                 <span>
                   I understand this creates a <strong>Sample Prototype Booking</strong>{' '}
@@ -419,16 +419,16 @@ export const BookingCheckoutModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStep('review')}
-                  className="rounded-xl border border-[#b8924a]/45 px-4 py-2.5 text-sm font-semibold text-[#6e5a52] hover:bg-[#efe0cf] cursor-pointer"
+                  className="rounded-xl border border-[#a56e36]/45 px-4 py-2.5 text-sm font-semibold text-[#a9a29a] hover:bg-[#282420] cursor-pointer"
                 >
                   Back
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmPrototypeBooking}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#7a1c1a] text-[#f7f2e9] px-6 py-2.5 text-sm font-semibold hover:bg-[#5e1412] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#e7bd64] text-[#0e0904] px-6 py-2.5 text-sm font-semibold hover:bg-[#f7e6c4] cursor-pointer"
                 >
-                  <Lock className="h-4 w-4 text-[#e0b860]" />
+                  <Lock className="h-4 w-4 text-[#0e0904]" />
                   <span>Save Sample Booking ({formatINR(finalTotal)})</span>
                 </button>
               </div>
@@ -437,52 +437,52 @@ export const BookingCheckoutModal: React.FC = () => {
 
           {step === 'confirmed' && confirmedRecord && (
             <div className="space-y-5 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#12261a] text-[#4ade80]">
                 <CheckCircle2 className="h-8 w-8" />
               </div>
               <div>
-                <h3 className="font-display text-xl font-bold text-[#2a1210]">
+                <h3 className="font-display text-xl font-bold text-[#f5f4f7]">
                   Prototype Booking Recorded!
                 </h3>
-                <p className="text-sm text-[#6e5a52] mt-1">
+                <p className="text-sm text-[#a9a29a] mt-1">
                   Reference Code:{' '}
-                  <span className="font-mono font-bold text-[#7a1c1a]">
+                  <span className="font-mono font-bold text-[#e7bd64]">
                     {confirmedRecord.referenceCode}
                   </span>
                 </p>
-                <p className="text-xs text-[#7a1c1a] bg-[#efe0cf] border border-[#b8924a]/45 rounded-lg px-3 py-1.5 inline-block mt-2">
+                <p className="text-xs text-[#e7bd64] bg-[#282420] border border-[#a56e36]/45 rounded-lg px-3 py-1.5 inline-block mt-2">
                   Sample Prototype Record — Not a live carrier ticket or real payment
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[#b8924a]/35 bg-[#fbf6ee] p-4 text-left text-xs sm:text-sm space-y-2">
+              <div className="rounded-xl border border-[#a56e36]/35 bg-[#1d1712] p-4 text-left text-xs sm:text-sm space-y-2">
                 <div className="flex justify-between">
-                  <span className="text-[#6e5a52]">Item</span>
-                  <span className="font-semibold text-[#2a1210] text-right">
+                  <span className="text-[#a9a29a]">Item</span>
+                  <span className="font-semibold text-[#f5f4f7] text-right">
                     {confirmedRecord.title}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#6e5a52]">Traveller</span>
-                  <span className="font-semibold text-[#2a1210]">
+                  <span className="text-[#a9a29a]">Traveller</span>
+                  <span className="font-semibold text-[#f5f4f7]">
                     {confirmedRecord.contactName}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#6e5a52]">Travel Date</span>
-                  <span className="font-semibold text-[#2a1210]">
+                  <span className="text-[#a9a29a]">Travel Date</span>
+                  <span className="font-semibold text-[#f5f4f7]">
                     {confirmedRecord.travelDate}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#6e5a52]">Payment Placeholder</span>
-                  <span className="font-semibold text-[#2a1210]">
+                  <span className="text-[#a9a29a]">Payment Placeholder</span>
+                  <span className="font-semibold text-[#f5f4f7]">
                     {confirmedRecord.paymentMethodPlaceholder}
                   </span>
                 </div>
-                <div className="flex justify-between pt-2 border-t border-[#b8924a]/25">
-                  <span className="font-bold text-[#2a1210]">Sample Total</span>
-                  <span className="font-bold text-[#7a1c1a]">
+                <div className="flex justify-between pt-2 border-t border-[#a56e36]/25">
+                  <span className="font-bold text-[#f5f4f7]">Sample Total</span>
+                  <span className="font-bold text-[#e7bd64]">
                     {formatINR(confirmedRecord.totalAmountINR)}
                   </span>
                 </div>
@@ -492,7 +492,7 @@ export const BookingCheckoutModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#b8924a]/45 px-4 py-2.5 text-sm font-semibold text-[#2a1210] hover:bg-[#efe0cf] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#a56e36]/45 px-4 py-2.5 text-sm font-semibold text-[#f5f4f7] hover:bg-[#282420] cursor-pointer"
                 >
                   <Printer className="h-4 w-4" />
                   <span>Print Summary</span>
@@ -500,7 +500,7 @@ export const BookingCheckoutModal: React.FC = () => {
                 <Link
                   to="/my-trips"
                   onClick={closeBookingCheckout}
-                  className="rounded-xl bg-[#7a1c1a] px-5 py-2.5 text-sm font-semibold text-[#f7f2e9] hover:bg-[#5e1412]"
+                  className="rounded-xl bg-[#e7bd64] px-5 py-2.5 text-sm font-semibold text-[#0e0904] hover:bg-[#f7e6c4]"
                 >
                   View in My Trips
                 </Link>

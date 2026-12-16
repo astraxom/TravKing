@@ -11,9 +11,9 @@ export const TravkingLogo: React.FC<TravkingLogoProps> = ({
   showTagline = false,
   size = 'md',
 }) => {
-  const textColor = variant === 'light' ? 'text-[#f7f2e9]' : 'text-[#2a1210]';
-  const accentColor = variant === 'light' ? 'text-[#e0b860]' : 'text-[#7a1c1a]';
-  const subColor = variant === 'light' ? 'text-[#f7f2e9]/75' : 'text-[#6e5a52]';
+  const textColor = 'text-[#f5f4f7]';
+  const accentColor = 'text-[#e7bd64]';
+  const subColor = 'text-[#f5f4f7]/60';
   const iconSize = size === 'sm' ? 'h-8 w-8' : 'h-9 w-9';
 
   return (
@@ -25,30 +25,36 @@ export const TravkingLogo: React.FC<TravkingLogoProps> = ({
         className={`${iconSize} shrink-0`}
         aria-hidden="true"
       >
+        <defs>
+          <linearGradient id="travkingGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#f4d898" />
+            <stop offset="100%" stopColor="#c8913f" />
+          </linearGradient>
+        </defs>
         <rect
           width="40"
           height="40"
           rx="12"
-          fill={variant === 'light' ? '#7a1c1a' : '#7a1c1a'}
-          stroke={variant === 'light' ? '#e0b860' : 'none'}
-          strokeWidth="1.2"
+          fill="#151210"
+          stroke={variant === 'light' ? '#f7e6c4' : '#e7bd64'}
+          strokeWidth="1.4"
         />
         {/* Original geometric crown-route emblem */}
         <path
           d="M9 26.5L13.5 14.5L20 20L26.5 13L31 26.5H9Z"
-          fill="#e0b860"
+          fill="url(#travkingGoldGrad)"
         />
         <path
           d="M11 26.5L20 13.5L29 26.5"
-          stroke="#f7f2e9"
+          stroke="#f7e6c4"
           strokeWidth="2.1"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="20" cy="10.5" r="2.2" fill="#e0b860" />
+        <circle cx="20" cy="10.5" r="2.2" fill="#f7e6c4" />
         <path
           d="M13 30.5H27"
-          stroke="#c7483b"
+          stroke="#a56e36"
           strokeWidth="2"
           strokeLinecap="round"
         />

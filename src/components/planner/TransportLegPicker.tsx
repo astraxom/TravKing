@@ -56,18 +56,18 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
   onSelectClassFare,
 }) => {
   return (
-    <div className="space-y-3 rounded-2xl border border-[#b8924a]/35 bg-[#fbf6ee]/65 p-4 sm:p-5">
+    <div className="space-y-3 rounded-2xl border border-[#a56e36]/35 bg-[#1d1712]/65 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#a8823c]">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#e7bd64]">
             {legBadge}
           </span>
-          <h2 className="font-display text-base sm:text-lg font-bold text-[#2a1210]">
+          <h2 className="font-display text-base sm:text-lg font-bold text-[#f5f4f7]">
             {routeTitle}
           </h2>
         </div>
 
-        <span className="text-xs font-medium text-[#15803D]">
+        <span className="text-xs font-medium text-[#4ade80]">
           {mode === 'train' && isLiveRail
             ? railProvider === 'railradar'
               ? 'Live RailRadar · IRCTC schedules'
@@ -86,8 +86,8 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
           onClick={() => onChangeMode('train')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
             mode === 'train'
-              ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-              : 'bg-[#f7f2e9] border border-[#b8924a]/35 text-[#2a1210] hover:bg-[#efe0cf]'
+              ? 'bg-[#e7bd64] text-[#0e0904]'
+              : 'bg-[#151210] border border-[#a56e36]/35 text-[#f5f4f7] hover:bg-[#282420]'
           }`}
         >
           <TrainFront className="h-4 w-4" />
@@ -98,8 +98,8 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
           onClick={() => onChangeMode('bus')}
           className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
             mode === 'bus'
-              ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-              : 'bg-[#f7f2e9] border border-[#b8924a]/35 text-[#2a1210] hover:bg-[#efe0cf]'
+              ? 'bg-[#e7bd64] text-[#0e0904]'
+              : 'bg-[#151210] border border-[#a56e36]/35 text-[#f5f4f7] hover:bg-[#282420]'
           }`}
         >
           <Bus className="h-4 w-4" />
@@ -108,15 +108,15 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
       </div>
 
       {railHubNotice && !railHubNotice.hasDirectRail && mode === 'train' && (
-        <p className="text-xs font-medium text-[#7a1c1a]">
+        <p className="text-xs font-medium text-[#e7bd64]">
           Note: Trains serve nearby {railHubNotice.stationName}. For direct city
           drop, pick Buses.
         </p>
       )}
 
       {loading ? (
-        <div className="py-8 flex items-center justify-center gap-2 text-sm text-[#6e5a52]">
-          <Loader2 className="h-4 w-4 animate-spin text-[#7a1c1a]" />
+        <div className="py-8 flex items-center justify-center gap-2 text-sm text-[#a9a29a]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#e7bd64]" />
           <span>Loading routes...</span>
         </div>
       ) : (
@@ -132,31 +132,31 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
                 <div
                   className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors shadow-xs ${
                     isSelected
-                      ? 'border-[#7a1c1a] bg-[#efe0cf] ring-1 ring-[#7a1c1a]/25'
-                      : 'border-[#b8924a]/40 bg-[#f7f2e9] hover:bg-[#fbf6ee]'
+                      ? 'border-[#e7bd64] bg-[#282420] ring-1 ring-[#e7bd64]/25'
+                      : 'border-[#a56e36]/40 bg-[#151210] hover:bg-[#1d1712]'
                   }`}
                 >
                   <div className="space-y-1.5 flex-1">
-                    <div className="font-display text-sm sm:text-base font-bold text-[#2a1210]">
+                    <div className="font-display text-sm sm:text-base font-bold text-[#f5f4f7]">
                       {route.operatorName}{' '}
-                      <span className="text-xs font-normal text-[#6e5a52]">
+                      <span className="text-xs font-normal text-[#a9a29a]">
                         (#{route.serviceCode} · {route.travelClass})
                       </span>
                     </div>
-                    <div className="text-xs text-[#6e5a52]">
+                    <div className="text-xs text-[#a9a29a]">
                       {route.departureTime} → {route.arrivalTime} ·{' '}
                       {route.durationLabel}
                       {route.stopsLabel ? ` · ${route.stopsLabel}` : ''}
                     </div>
                     {route.mode === 'train' && route.dataSource === 'live_api' && (
-                      <div className="text-[11px] font-medium text-[#7a1c1a]/85">
+                      <div className="text-[11px] font-medium text-[#e7bd64]/85">
                         {route.fromCity} → {route.toCity}
                       </div>
                     )}
 
                     {route.mode === 'train' && coachOptions.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#6e5a52] mr-0.5">
+                        <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#a9a29a] mr-0.5">
                           Select Coach:
                         </span>
                         {coachOptions.map((c) => {
@@ -174,8 +174,8 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
                               }
                               className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors ${
                                 isCoachActive
-                                  ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                                  : 'bg-[#fbf6ee] border border-[#b8924a]/45 text-[#2a1210] hover:bg-[#efe0cf]'
+                                  ? 'bg-[#e7bd64] text-[#0e0904]'
+                                  : 'bg-[#1d1712] border border-[#a56e36]/45 text-[#f5f4f7] hover:bg-[#282420]'
                               }`}
                             >
                               {c.code} · {formatINR(c.estimatedFareINR)}
@@ -197,7 +197,7 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
 
                   <div className="flex items-center gap-3 shrink-0">
                     <div className="text-right">
-                      <span className="font-display text-base font-bold text-[#2a1210]">
+                      <span className="font-display text-base font-bold text-[#f5f4f7]">
                         {formatINR(route.fareINR)}
                       </span>
                       {route.mode === 'train' && (
@@ -205,7 +205,7 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
                           href={irctcPortalUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="block text-[11px] font-semibold text-[#c7483b] hover:underline"
+                          className="block text-[11px] font-semibold text-[#e7bd64] hover:underline"
                         >
                           IRCTC ↗
                         </a>
@@ -217,8 +217,8 @@ export const TransportLegPicker: React.FC<TransportLegPickerProps> = ({
                       onClick={() => onSelectRoute(route.id)}
                       className={`rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer transition-colors ${
                         isSelected
-                          ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                          : 'bg-[#fbf6ee] text-[#7a1c1a] border border-[#b8924a]/45 hover:bg-[#7a1c1a] hover:text-[#f7f2e9]'
+                          ? 'bg-[#e7bd64] text-[#0e0904]'
+                          : 'bg-[#1d1712] text-[#e7bd64] border border-[#a56e36]/45 hover:bg-[#e7bd64] hover:text-[#0e0904]'
                       }`}
                     >
                       {isSelected ? 'Selected ✓' : 'Select'}

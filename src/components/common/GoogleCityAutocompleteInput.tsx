@@ -39,8 +39,8 @@ export const GoogleCityAutocompleteInput: React.FC<
   mode,
   value,
   placeholder,
-  inputClassName = 'stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none',
-  labelClassName = 'block text-xs font-semibold text-[#6e5a52] mb-1',
+  inputClassName = 'stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none',
+  labelClassName = 'block text-xs font-semibold text-[#a9a29a] mb-1',
   onChangeText,
   onSelectCity,
 }) => {
@@ -126,9 +126,9 @@ export const GoogleCityAutocompleteInput: React.FC<
       </label>
       <div className="relative">
         {mode === 'destination' ? (
-          <MapPin className="h-3.5 w-3.5 text-[#7a1c1a] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <MapPin className="h-3.5 w-3.5 text-[#e7bd64] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         ) : (
-          <Navigation className="h-3.5 w-3.5 text-[#a8823c] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Navigation className="h-3.5 w-3.5 text-[#e7bd64] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         )}
         <input
           id={id}
@@ -173,13 +173,13 @@ export const GoogleCityAutocompleteInput: React.FC<
           className={`${inputClassName} pl-8 pr-7`}
         />
         {loading && (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7a1c1a] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#e7bd64] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         )}
       </div>
 
       {open && itemsToShow.length > 0 && (
-        <div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] shadow-lg max-h-56 overflow-y-auto">
-          <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#b8924a]/20 bg-[#f3e3d6]/70 text-[10px] font-semibold text-[#6e5a52]">
+        <div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-xl border border-[#a56e36]/45 bg-[#1d1712] shadow-lg max-h-56 overflow-y-auto">
+          <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#a56e36]/20 bg-[#0e0904]/70 text-[10px] font-semibold text-[#a9a29a]">
             <span>
               {suggestions.length > 0 && value.trim().length >= 2
                 ? 'Google Maps Places Suggestions'
@@ -187,7 +187,7 @@ export const GoogleCityAutocompleteInput: React.FC<
                 ? 'Popular Hubs · Or type any Indian city'
                 : 'Major Cities · Or type any city'}
             </span>
-            <span className="text-[#15803D]">Google Maps</span>
+            <span className="text-[#4ade80]">Google Maps</span>
           </div>
           {itemsToShow.map((item, idx) => (
             <button
@@ -203,10 +203,10 @@ export const GoogleCityAutocompleteInput: React.FC<
                 });
                 setOpen(false);
               }}
-              className="w-full text-left px-3 py-2 text-xs text-[#2a1210] hover:bg-[#efe0cf] hover:text-[#7a1c1a] flex items-center justify-between gap-2 cursor-pointer"
+              className="w-full text-left px-3 py-2 text-xs text-[#f5f4f7] hover:bg-[#282420] hover:text-[#e7bd64] flex items-center justify-between gap-2 cursor-pointer"
             >
               <span className="truncate font-medium">{item.fullText}</span>
-              <span className="shrink-0 text-[10px] font-semibold text-[#a8823c]">
+              <span className="shrink-0 text-[10px] font-semibold text-[#e7bd64]">
                 {item.source === 'google_places'
                   ? 'Google'
                   : item.source === 'curated'

@@ -49,21 +49,21 @@ export const TripCategoryPage: React.FC = () => {
   };
 
   return (
-    <main className="min-h-screen bg-[#f3e3d6] pb-16">
+    <main className="min-h-screen bg-[#0e0904] pb-16">
       {/* Hero Banner */}
-      <section className="relative bg-[#7a1c1a] text-[#f7f2e9] overflow-hidden">
+      <section className="relative bg-[#0e0904] text-[#f5f4f7] overflow-hidden border-b border-[#a56e36]/25">
         <img
           src={meta.image}
           alt={meta.title}
           className="absolute inset-0 h-full w-full object-cover opacity-45"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#140b09]/85 via-[#7a1c1a]/35 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0e0904]/85 via-[#0e0904]/50 to-transparent" />
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-14 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-[#f7f2e9] hover:bg-white/25"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-[#f5f4f7] hover:bg-white/25"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Back to Home</span>
@@ -75,8 +75,8 @@ export const TripCategoryPage: React.FC = () => {
                   to={`/trips/${key}`}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-bold capitalize transition-colors ${
                     key === catKey
-                      ? 'bg-[#7a1c1a] text-[#e0b860] border border-[#e0b860]/45'
-                      : 'bg-white/15 text-[#f7f2e9] hover:bg-white/25'
+                      ? 'bg-[#282420] text-[#f7e6c4] border border-[#e7bd64]/55'
+                      : 'bg-white/15 text-[#f5f4f7] hover:bg-white/25'
                   }`}
                 >
                   {key} Trips
@@ -86,17 +86,17 @@ export const TripCategoryPage: React.FC = () => {
           </div>
 
           <div className="max-w-3xl space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-[#e0b860]/35 px-3 py-1 text-xs font-bold text-[#e0b860] uppercase">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-[#f7e6c4]/35 px-3 py-1 text-xs font-bold text-[#f7e6c4] uppercase">
               <Sparkles className="h-3.5 w-3.5" />
               <span>Curated Category • Your Journey, Your Rules</span>
             </span>
             <h1 className="font-display text-3xl sm:text-5xl font-extrabold">
               {meta.title}
             </h1>
-            <p className="text-base sm:text-lg text-[#e0b860] font-medium">
+            <p className="text-base sm:text-lg text-[#f7e6c4] font-medium">
               {meta.tagline}
             </p>
-            <p className="text-sm sm:text-base text-[#f7f2e9]/90 leading-relaxed">
+            <p className="text-sm sm:text-base text-[#f5f4f7]/90 leading-relaxed">
               {meta.description}
             </p>
           </div>
@@ -109,10 +109,10 @@ export const TripCategoryPage: React.FC = () => {
           {meta.highlights.map((item) => (
             <div
               key={item}
-              className="rounded-2xl border border-[#b8924a]/35 bg-[#f7f2e9] p-5 flex items-start gap-3 shadow-2xs"
+              className="rounded-2xl border border-[#a56e36]/35 bg-[#151210] p-5 flex items-start gap-3 shadow-2xs"
             >
-              <CheckCircle2 className="h-5 w-5 text-[#15803D] shrink-0 mt-0.5" />
-              <p className="text-sm font-medium text-[#2a1210]">{item}</p>
+              <CheckCircle2 className="h-5 w-5 text-[#4ade80] shrink-0 mt-0.5" />
+              <p className="text-sm font-medium text-[#f5f4f7]">{item}</p>
             </div>
           ))}
         </section>
@@ -121,10 +121,10 @@ export const TripCategoryPage: React.FC = () => {
         <section className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
-              <h2 className="font-display text-2xl font-extrabold text-[#2a1210]">
+              <h2 className="font-display text-2xl font-extrabold text-[#f5f4f7]">
                 Best Destinations for {meta.title}
               </h2>
-              <p className="text-xs sm:text-sm text-[#6e5a52]">
+              <p className="text-xs sm:text-sm text-[#a9a29a]">
                 {meta.samplePlanNote}
               </p>
             </div>
@@ -137,7 +137,7 @@ export const TripCategoryPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleQuickCustomize(dest.id)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#efe0cf] border border-[#b8924a]/45 py-2.5 text-xs font-bold text-[#7a1c1a] hover:bg-[#7a1c1a] hover:text-[#f7f2e9] transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#282420] border border-[#a56e36]/45 py-2.5 text-xs font-bold text-[#e7bd64] hover:bg-[#e7bd64] hover:text-[#0e0904] transition-colors cursor-pointer"
                 >
                   <Compass className="h-3.5 w-3.5" />
                   <span>Customize {dest.name} {meta.title.slice(0, -1)}</span>
@@ -149,7 +149,7 @@ export const TripCategoryPage: React.FC = () => {
 
         {/* Curated Experiences */}
         <section className="space-y-4">
-          <h2 className="font-display text-2xl font-bold text-[#2a1210]">
+          <h2 className="font-display text-2xl font-bold text-[#f5f4f7]">
             Recommended Spots &amp; Experiences
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -160,23 +160,23 @@ export const TripCategoryPage: React.FC = () => {
               return (
                 <div
                   key={attr.id}
-                  className="rounded-2xl border border-[#b8924a]/35 bg-[#f7f2e9] p-5 flex flex-col justify-between space-y-3"
+                  className="rounded-2xl border border-[#a56e36]/35 bg-[#151210] p-5 flex flex-col justify-between space-y-3"
                 >
                   <div>
-                    <span className="text-[11px] font-bold uppercase text-[#c7483b]">
+                    <span className="text-[11px] font-bold uppercase text-[#e7bd64]">
                       {dest?.name} • {attr.category}
                     </span>
-                    <h3 className="font-display text-base font-bold text-[#2a1210] mt-0.5">
+                    <h3 className="font-display text-base font-bold text-[#f5f4f7] mt-0.5">
                       {attr.name}
                     </h3>
-                    <p className="text-xs text-[#6e5a52] mt-1">
+                    <p className="text-xs text-[#a9a29a] mt-1">
                       {attr.description}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleQuickCustomize(attr.destinationId)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#7a1c1a] hover:underline cursor-pointer self-start"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#e7bd64] hover:underline cursor-pointer self-start"
                   >
                     <span>Include in Custom Plan</span>
                     <ArrowRight className="h-3.5 w-3.5" />

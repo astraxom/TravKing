@@ -23,6 +23,13 @@ export interface TripBudgetBreakdown {
   attractionEntryINR: number;
   localTransitINR: number;
   mealsINR: number;
+  breakfastINR?: number;
+  lunchDinnerINR?: number;
+  dailyBreakfastPerPaxINR?: number;
+  dailyLunchPerPaxINR?: number;
+  dailyDinnerPerPaxINR?: number;
+  dailyLunchPlusDinnerPerPaxINR?: number;
+  mealIntelSource?: 'google_reviews' | 'city_baseline';
   customStopsINR: number;
   baseSubtotalINR: number;
   totalTaxesAndFeesINR: number;
@@ -91,9 +98,11 @@ export const LiveTripBudgetBar: React.FC<LiveTripBudgetBarProps> = ({
     {
       step: 4,
       label: '4. Transit, Meals & Stops',
-      detail: `${breakdown.totalDays}D meals + local${
-        customStopsCount > 0 ? ` + ${customStopsCount} custom` : ''
-      }`,
+      detail: `${breakdown.totalDays}D Bus/Auto & Meals${
+        breakdown.dailyLunchPlusDinnerPerPaxINR
+          ? ` (L+D ≤₹500)`
+          : ''
+      }${customStopsCount > 0 ? ` + ${customStopsCount} custom` : ''}`,
       amount:
         breakdown.localTransitINR +
         breakdown.mealsINR +
@@ -105,16 +114,16 @@ export const LiveTripBudgetBar: React.FC<LiveTripBudgetBarProps> = ({
   return (
     <section
       aria-label="Live Running Trip Budget"
-      className="rounded-2xl border border-[#b8924a]/45 bg-[#f7f2e9] p-4 sm:p-5 shadow-xs space-y-3.5"
+      className="rounded-2xl border border-[#a56e36]/45 bg-[#151210] p-4 sm:p-5 shadow-xs space-y-3.5"
     >
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7a1c1a] text-[#e0b860] shrink-0">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#282420] border border-[#e7bd64]/50 text-[#f7e6c4] shrink-0">
             <Wallet className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#a8823c]">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#e7bd64]">
                 Live Running Trip Budget · Step {activeStep} of 4
               </span>
               <span className="peach-chip rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold">
@@ -124,11 +133,11 @@ export const LiveTripBudgetBar: React.FC<LiveTripBudgetBarProps> = ({
             <div className="flex flex-wrap items-baseline gap-2.5 mt-0.5">
               <span
                 data-testid="running-budget-total"
-                className="font-display text-xl sm:text-2xl font-extrabold text-[#2a1210]"
+                className="font-display text-xl sm:text-2xl font-extrabold text-[#f5f4f7]"
               >
                 {formatINR(breakdown.grandTotalINR)}
               </span>
-              <span className="text-xs text-[#6e5a52]">
+              <span className="text-xs text-[#a9a29a]">
                 ({formatINR(breakdown.perPersonINR)} / person · incl. est. taxes{' '}
                 {formatINR(breakdown.totalTaxesAndFeesINR)})
               </span>
@@ -136,7 +145,7 @@ export const LiveTripBudgetBar: React.FC<LiveTripBudgetBarProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl bg-[#efe0cf]/80 border border-[#b8924a]/35 px-3 py-1.5 text-xs font-semibold text-[#7a1c1a] self-start md:self-auto">
+        <div className="rounded-xl bg-[#282420]/80 border border-[#a56e36]/35 px-3 py-1.5 text-xs font-semibold text-[#e7bd64] self-start md:self-auto">
           {breakdown.travellers}{' '}
           {breakdown.travellers === 1 ? 'Traveller' : 'Travellers'} ·{' '}
           {breakdown.nights}N / {breakdown.totalDays}D
@@ -155,30 +164,30 @@ export const LiveTripBudgetBar: React.FC<LiveTripBudgetBarProps> = ({
               onClick={() => onJumpToStep(tile.step)}
               className={`text-left rounded-xl border p-2.5 transition-all cursor-pointer ${
                 isCurrent
-                  ? 'border-[#7a1c1a] bg-[#efe0cf] ring-1 ring-[#7a1c1a]/25'
-                  : 'border-[#b8924a]/30 bg-[#fbf6ee] hover:border-[#7a1c1a]/55'
+                  ? 'border-[#e7bd64] bg-[#282420] ring-1 ring-[#e7bd64]/25'
+                  : 'border-[#a56e36]/30 bg-[#1d1712] hover:border-[#e7bd64]/55'
               }`}
             >
-              <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[#6e5a52]">
+              <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[#a9a29a]">
                 <span className="inline-flex items-center gap-1 truncate">
                   <Icon
                     className={`h-3.5 w-3.5 shrink-0 ${
-                      isCurrent ? 'text-[#7a1c1a]' : 'text-[#a8823c]'
+                      isCurrent ? 'text-[#e7bd64]' : 'text-[#e7bd64]'
                     }`}
                   />
                   <span>{tile.label}</span>
                 </span>
                 {isCurrent && (
-                  <span className="rounded-full bg-[#7a1c1a] px-1.5 py-0.5 text-[9px] font-bold text-[#e0b860] shrink-0">
+                  <span className="rounded-full bg-[#282420] border border-[#e7bd64]/50 px-1.5 py-0.5 text-[9px] font-bold text-[#f7e6c4] shrink-0">
                     Active
                   </span>
                 )}
               </div>
-              <div className="font-display text-sm sm:text-base font-bold text-[#2a1210] mt-1">
+              <div className="font-display text-sm sm:text-base font-bold text-[#f5f4f7] mt-1">
                 {tile.step === 1 ? '' : '+ '}
                 {formatINR(tile.amount)}
               </div>
-              <div className="text-[10.5px] text-[#6e5a52] truncate">
+              <div className="text-[10.5px] text-[#a9a29a] truncate">
                 {tile.detail}
               </div>
             </button>

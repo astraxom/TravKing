@@ -298,18 +298,18 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
   };
 
   return (
-    <main className="min-h-screen bg-[#f3e3d6] py-10">
+    <main className="min-h-screen bg-[#0e0904] py-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-7">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#a8823c]">
-              <HeaderIcon className="h-4 w-4 text-[#7a1c1a]" />
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#e7bd64]">
+              <HeaderIcon className="h-4 w-4 text-[#e7bd64]" />
               <span>Travking Booking &amp; Comparison</span>
             </div>
-            <h1 className="font-display text-3xl font-bold text-[#2a1210]">
+            <h1 className="font-display text-3xl font-bold text-[#f5f4f7]">
               {cfg.title}
             </h1>
-            <p className="text-sm text-[#6e5a52]">{cfg.subtitle}</p>
+            <p className="text-sm text-[#a9a29a]">{cfg.subtitle}</p>
           </div>
           <DataSourceBadge
             live={
@@ -337,7 +337,7 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
             mode="from"
             value={fromCity}
             placeholder="From city (Google Maps)..."
-            inputClassName="stone-panel w-full rounded-xl py-2 text-sm font-medium text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+            inputClassName="stone-panel w-full rounded-xl py-2 text-sm font-medium text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
             onChangeText={setFromCity}
             onSelectCity={(sel) => setFromCity(sel.cityName)}
           />
@@ -349,32 +349,32 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
               mode="destination"
               value={toCityInput}
               placeholder="Destination (Google Maps)..."
-              inputClassName="stone-panel w-full rounded-xl py-2 text-sm font-medium text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+              inputClassName="stone-panel w-full rounded-xl py-2 text-sm font-medium text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
               onChangeText={setToCityInput}
               onSelectCity={handleSelectToDestination}
             />
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+            <label className="block text-xs font-semibold text-[#a9a29a] mb-1">
               Travel Date
             </label>
             <input
               type="date"
               value={travelDate}
               onChange={(e) => setTravelDate(e.target.value)}
-              className="stone-panel w-full rounded-xl px-3 py-2 text-sm font-medium text-[#2a1210]"
+              className="stone-panel w-full rounded-xl px-3 py-2 text-sm font-medium text-[#f5f4f7]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+            <label className="block text-xs font-semibold text-[#a9a29a] mb-1">
               Travellers
             </label>
             <select
               value={travellers}
               onChange={(e) => setTravellers(Number(e.target.value))}
-              className="stone-panel w-full rounded-xl px-3 py-2 text-sm font-medium text-[#2a1210]"
+              className="stone-panel w-full rounded-xl px-3 py-2 text-sm font-medium text-[#f5f4f7]"
             >
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <option key={n} value={n}>
@@ -385,9 +385,9 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
           </div>
 
           <div>
-            <label className="flex justify-between text-xs font-semibold text-[#6e5a52] mb-1">
+            <label className="flex justify-between text-xs font-semibold text-[#a9a29a] mb-1">
               <span>Max Fare</span>
-              <span className="text-[#7a1c1a] font-bold">{formatINR(maxFare)}</span>
+              <span className="text-[#e7bd64] font-bold">{formatINR(maxFare)}</span>
             </label>
             <input
               type="range"
@@ -396,22 +396,22 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
               step={500}
               value={maxFare}
               onChange={(e) => setMaxFare(Number(e.target.value))}
-              className="w-full accent-[#7a1c1a] cursor-pointer"
+              className="w-full accent-[#e7bd64] cursor-pointer"
             />
           </div>
         </div>
 
         {comparedRoutes.length > 0 && (
-          <div className="card-elevated rounded-2xl p-4 space-y-3 border-[#b8924a]/45">
+          <div className="card-elevated rounded-2xl p-4 space-y-3 border-[#a56e36]/45">
             <div className="flex items-center justify-between">
-              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#7a1c1a]">
-                <Columns className="h-4 w-4 text-[#c7483b]" />
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#e7bd64]">
+                <Columns className="h-4 w-4 text-[#e7bd64]" />
                 <span>Side-by-Side Comparison</span>
               </div>
               <button
                 type="button"
                 onClick={() => setCompareIds([])}
-                className="text-xs text-[#6e5a52] hover:text-rose-700 cursor-pointer"
+                className="text-xs text-[#a9a29a] hover:text-rose-300 cursor-pointer"
               >
                 Clear
               </button>
@@ -419,7 +419,7 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#b8924a]/30 text-[#6e5a52]">
+                  <tr className="border-b border-[#a56e36]/30 text-[#a9a29a]">
                     <th className="py-2 pr-3">Operator / Service</th>
                     <th className="py-2 px-3">Class</th>
                     <th className="py-2 px-3">Timing</th>
@@ -430,8 +430,8 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                 </thead>
                 <tbody>
                   {comparedRoutes.map((r) => (
-                    <tr key={r.id} className="border-b border-[#b8924a]/20">
-                      <td className="py-2 pr-3 font-bold text-[#2a1210]">
+                    <tr key={r.id} className="border-b border-[#a56e36]/20">
+                      <td className="py-2 pr-3 font-bold text-[#f5f4f7]">
                         {r.operatorName}
                       </td>
                       <td className="py-2 px-3">{r.travelClass}</td>
@@ -439,14 +439,14 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                         {r.departureTime} → {r.arrivalTime}
                       </td>
                       <td className="py-2 px-3">{r.durationLabel}</td>
-                      <td className="py-2 px-3 font-bold text-[#7a1c1a]">
+                      <td className="py-2 px-3 font-bold text-[#e7bd64]">
                         {formatINR(r.fareINR)}
                       </td>
                       <td className="py-2 pl-3">
                         <button
                           type="button"
                           onClick={() => toggleCompare(r.id)}
-                          className="text-[#6e5a52] hover:text-rose-700 cursor-pointer"
+                          className="text-[#a9a29a] hover:text-rose-300 cursor-pointer"
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -460,8 +460,8 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
         )}
 
         {loadingLive ? (
-          <div className="card-elevated rounded-2xl p-12 flex items-center justify-center gap-2 text-sm font-semibold text-[#2a1210]">
-            <Loader2 className="h-5 w-5 animate-spin text-[#7a1c1a]" />
+          <div className="card-elevated rounded-2xl p-12 flex items-center justify-center gap-2 text-sm font-semibold text-[#f5f4f7]">
+            <Loader2 className="h-5 w-5 animate-spin text-[#e7bd64]" />
             <span>Loading live Indian Railways schedules from IRCTC API...</span>
           </div>
         ) : mode === 'packages' ? (
@@ -472,28 +472,28 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                 className="card-elevated rounded-2xl overflow-hidden flex flex-col justify-between hover:shadow-lg transition-shadow"
               >
                 <div>
-                  <div className="relative aspect-[16/10] bg-[#efe0cf]">
+                  <div className="relative aspect-[16/10] bg-[#282420]">
                     <img
                       src={pkg.image}
                       alt={pkg.title}
                       className="h-full w-full object-cover"
                     />
-                    <span className="absolute top-3 left-3 rounded-full bg-[#140b09]/90 px-3 py-1 text-[11px] font-bold text-[#e0b860]">
+                    <span className="absolute top-3 left-3 rounded-full bg-[#0e0904]/90 px-3 py-1 text-[11px] font-bold text-[#f7e6c4]">
                       {pkg.durationDays}D / {pkg.durationNights}N •{' '}
                       {pkg.transportIncluded}
                     </span>
                   </div>
                   <div className="p-5 space-y-2.5">
-                    <div className="text-xs font-bold text-[#c7483b]">
+                    <div className="text-xs font-bold text-[#e7bd64]">
                       From {pkg.startingFromCity} → {pkg.destinationName}
                     </div>
-                    <h2 className="font-display text-lg font-bold text-[#2a1210]">
+                    <h2 className="font-display text-lg font-bold text-[#f5f4f7]">
                       {pkg.title}
                     </h2>
-                    <ul className="space-y-1 text-xs text-[#6e5a52]">
+                    <ul className="space-y-1 text-xs text-[#a9a29a]">
                       {pkg.highlights.map((h) => (
                         <li key={h} className="flex items-start gap-1.5">
-                          <Check className="h-3.5 w-3.5 text-[#15803D] shrink-0 mt-0.5" />
+                          <Check className="h-3.5 w-3.5 text-[#4ade80] shrink-0 mt-0.5" />
                           <span>{h}</span>
                         </li>
                       ))}
@@ -501,12 +501,12 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                   </div>
                 </div>
 
-                <div className="p-5 pt-3 border-t border-[#b8924a]/25 flex items-center justify-between gap-2">
+                <div className="p-5 pt-3 border-t border-[#a56e36]/25 flex items-center justify-between gap-2">
                   <div>
-                    <span className="font-display text-xl font-extrabold text-[#2a1210]">
+                    <span className="font-display text-xl font-extrabold text-[#f5f4f7]">
                       {formatINR(pkg.pricePerPersonINR)}
                     </span>
-                    <span className="text-xs text-[#6e5a52]"> / person</span>
+                    <span className="text-xs text-[#a9a29a]"> / person</span>
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -517,7 +517,7 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                           pkg.transportIncluded === 'Bus' ? 'bus' : 'train'
                         )
                       }
-                      className="rounded-xl border border-[#b8924a]/45 px-3 py-2 text-xs font-bold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                      className="rounded-xl border border-[#a56e36]/45 px-3 py-2 text-xs font-bold text-[#e7bd64] hover:bg-[#282420] cursor-pointer"
                     >
                       Customize
                     </button>
@@ -536,7 +536,7 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                           ),
                         })
                       }
-                      className="rounded-xl bg-[#7a1c1a] text-[#f7f2e9] px-4 py-2 text-xs font-bold hover:bg-[#5e1412] cursor-pointer"
+                      className="rounded-xl bg-[#e7bd64] text-[#0e0904] px-4 py-2 text-xs font-bold hover:bg-[#f7e6c4] cursor-pointer"
                     >
                       Book
                     </button>
@@ -547,14 +547,14 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
           </div>
         ) : routes.length === 0 ? (
           <div className="card-elevated rounded-2xl p-10 text-center space-y-3">
-            <Search className="h-8 w-8 text-[#b8924a] mx-auto" />
-            <p className="font-display text-lg font-bold text-[#2a1210]">
+            <Search className="h-8 w-8 text-[#a56e36] mx-auto" />
+            <p className="font-display text-lg font-bold text-[#f5f4f7]">
               No routes under {formatINR(maxFare)}
             </p>
             <button
               type="button"
               onClick={() => setMaxFare(20000)}
-              className="rounded-xl bg-[#7a1c1a] px-4 py-2 text-xs font-bold text-[#f7f2e9] cursor-pointer"
+              className="rounded-xl bg-[#e7bd64] px-4 py-2 text-xs font-bold text-[#0e0904] cursor-pointer"
             >
               Show All Fares
             </button>
@@ -574,8 +574,8 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                   <article
                     className={`cream-card rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 transition-colors ${
                       isSelectedTrain
-                        ? 'border-[#7a1c1a] bg-[#efe0cf] ring-2 ring-[#7a1c1a]/20'
-                        : 'hover:border-[#7a1c1a]/50'
+                        ? 'border-[#e7bd64] bg-[#282420] ring-2 ring-[#e7bd64]/20'
+                        : 'hover:border-[#e7bd64]/50'
                     }`}
                   >
                     <div className="space-y-2 flex-1">
@@ -583,7 +583,7 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                         <span className="peach-chip rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
                           {r.serviceCode}
                         </span>
-                        <span className="stone-panel rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#2a1210]">
+                        <span className="stone-panel rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#f5f4f7]">
                           {r.travelClass}
                         </span>
                         {r.dataSource === 'live_api' && (
@@ -599,32 +599,32 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                             compact
                           />
                         )}
-                        <span className="text-[11px] text-[#6e5a52]">
+                        <span className="text-[11px] text-[#a9a29a]">
                           · {r.seatsNotice}
                         </span>
                       </div>
 
-                      <h2 className="font-display text-lg font-bold text-[#2a1210]">
+                      <h2 className="font-display text-lg font-bold text-[#f5f4f7]">
                         {r.operatorName}
                       </h2>
 
                       <div className="flex flex-wrap items-center gap-4 text-sm">
                         <div>
-                          <span className="font-bold text-[#2a1210]">
+                          <span className="font-bold text-[#f5f4f7]">
                             {r.departureTime}
                           </span>
-                          <span className="text-xs text-[#6e5a52] block">
+                          <span className="text-xs text-[#a9a29a] block">
                             {r.fromCity}
                           </span>
                         </div>
-                        <div className="text-xs font-medium text-[#6e5a52] border-b border-dashed border-[#b8924a]/50 pb-1 px-2">
+                        <div className="text-xs font-medium text-[#a9a29a] border-b border-dashed border-[#a56e36]/50 pb-1 px-2">
                           {r.durationLabel} · {r.stopsLabel}
                         </div>
                         <div>
-                          <span className="font-bold text-[#2a1210]">
+                          <span className="font-bold text-[#f5f4f7]">
                             {r.arrivalTime}
                           </span>
-                          <span className="text-xs text-[#6e5a52] block">
+                          <span className="text-xs text-[#a9a29a] block">
                             {r.toCity}
                           </span>
                         </div>
@@ -634,7 +634,7 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                         {r.amenities.map((a) => (
                           <span
                             key={a}
-                            className="stone-panel rounded-md px-2 py-0.5 text-[11px] font-medium text-[#6e5a52]"
+                            className="stone-panel rounded-md px-2 py-0.5 text-[11px] font-medium text-[#a9a29a]"
                           >
                             {a}
                           </span>
@@ -643,7 +643,7 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
 
                       {r.mode === 'train' && coachOptions.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#6e5a52] mr-1">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#a9a29a] mr-1">
                             Select Coach:
                           </span>
                           {coachOptions.map((c) => {
@@ -664,8 +664,8 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                                 }}
                                 className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
                                   active
-                                    ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                                    : 'bg-[#fbf6ee] border border-[#b8924a]/45 text-[#2a1210] hover:bg-[#efe0cf]'
+                                    ? 'bg-[#e7bd64] text-[#0e0904]'
+                                    : 'bg-[#1d1712] border border-[#a56e36]/45 text-[#f5f4f7] hover:bg-[#282420]'
                                 }`}
                               >
                                 {c.code} · {formatINR(c.estimatedFareINR)}
@@ -688,12 +688,12 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                       />
                     </div>
 
-                    <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-3 border-t lg:border-t-0 lg:border-l border-[#b8924a]/30 pt-4 lg:pt-0 lg:pl-6 shrink-0">
+                    <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-3 border-t lg:border-t-0 lg:border-l border-[#a56e36]/30 pt-4 lg:pt-0 lg:pl-6 shrink-0">
                       <div className="lg:text-right">
-                        <div className="font-display text-2xl font-bold text-[#2a1210]">
+                        <div className="font-display text-2xl font-bold text-[#f5f4f7]">
                           {formatINR(r.fareINR)}
                         </div>
-                        <div className="text-[11px] text-[#6e5a52]">
+                        <div className="text-[11px] text-[#a9a29a]">
                           {r.mode === 'cab'
                             ? 'Est. total vehicle'
                             : 'Est. fare / person'}
@@ -706,8 +706,8 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                           onClick={() => toggleCompare(r.id)}
                           className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
                             comparing
-                              ? 'border-[#7a1c1a] bg-[#7a1c1a] text-[#f7f2e9]'
-                              : 'border-[#b8924a]/45 bg-[#fbf6ee] text-[#6e5a52] hover:bg-[#efe0cf] hover:text-[#7a1c1a]'
+                              ? 'border-[#e7bd64] bg-[#e7bd64] text-[#0e0904]'
+                              : 'border-[#a56e36]/45 bg-[#1d1712] text-[#a9a29a] hover:bg-[#282420] hover:text-[#e7bd64]'
                           }`}
                         >
                           {comparing ? 'Comparing' : 'Compare'}
@@ -722,9 +722,9 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                                 r.mode as 'bus' | 'train'
                               )
                             }
-                            className="inline-flex items-center gap-1 rounded-xl border border-[#b8924a]/45 bg-[#efe0cf] px-3 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#e5d0b8] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#a56e36]/45 bg-[#282420] px-3 py-2 text-xs font-semibold text-[#e7bd64] hover:bg-[#332b22] cursor-pointer"
                           >
-                            <Sparkles className="h-3.5 w-3.5 text-[#c7483b]" />
+                            <Sparkles className="h-3.5 w-3.5 text-[#e7bd64]" />
                             <span>Plan Trip</span>
                           </button>
                         )}
@@ -739,8 +739,8 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                             }
                             className={`inline-flex items-center gap-1 rounded-xl border px-3.5 py-2 text-xs font-semibold cursor-pointer ${
                               isSelectedTrain
-                                ? 'border-[#15803D] bg-[#15803D] text-white'
-                                : 'border-[#7a1c1a] bg-[#fbf6ee] text-[#7a1c1a] hover:bg-[#efe0cf]'
+                                ? 'border-[#4ade80] bg-[#4ade80] text-[#0e0904]'
+                                : 'border-[#e7bd64] bg-[#1d1712] text-[#e7bd64] hover:bg-[#282420]'
                             }`}
                           >
                             <span>
@@ -754,7 +754,7 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                             href="https://www.irctc.co.in/nget/train-search"
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-xl border border-[#7a1c1a] bg-[#fbf6ee] px-3.5 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#efe0cf]"
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#e7bd64] bg-[#1d1712] px-3.5 py-2 text-xs font-semibold text-[#e7bd64] hover:bg-[#282420]"
                           >
                             <span>IRCTC</span>
                             <ExternalLink className="h-3 w-3" />
@@ -764,7 +764,7 @@ export const TransportSearchPage: React.FC<TransportSearchPageProps> = ({
                         <button
                           type="button"
                           onClick={() => handleBookRoute(r.id)}
-                          className="rounded-xl bg-[#7a1c1a] px-4 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
+                          className="rounded-xl bg-[#e7bd64] px-4 py-2 text-xs font-semibold text-[#0e0904] hover:bg-[#f7e6c4] cursor-pointer"
                         >
                           Reserve Prototype
                         </button>

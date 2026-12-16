@@ -23,13 +23,13 @@ const SocialIcon: React.FC<{ path: string; label: string }> = ({
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-[#140b09] text-[#f3e3d6] border-t border-[#b8924a]/30 no-print">
+    <footer className="bg-[#0e0904] text-[#f5f4f7]/80 border-t border-[#a56e36]/35 no-print">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           {/* Brand Column */}
           <div className="space-y-4">
             <TravkingLogo variant="light" showTagline />
-            <p className="text-sm text-[#f7f2e9]/75 leading-relaxed">
+            <p className="text-sm text-[#f5f4f7]/62 leading-relaxed">
               Your customizable budget trip planning &amp; booking companion.
               Choose From &amp; To, pick your train or bus, explore attractions
               with clear ticket costs, and shape your day-wise journey guide.
@@ -39,7 +39,7 @@ export const Footer: React.FC = () => {
                 href="#instagram"
                 onClick={(e) => e.preventDefault()}
                 aria-label="Travking on Instagram"
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7a1c1a]/60 border border-[#e0b860]/30 text-[#f7f2e9] hover:bg-[#e0b860] hover:text-[#140b09] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#151210] border border-[#a56e36]/45 text-[#e7bd64] hover:bg-[#e7bd64] hover:text-[#0e0904] transition-colors"
               >
                 <SocialIcon
                   label="Instagram"
@@ -50,7 +50,7 @@ export const Footer: React.FC = () => {
                 href="#twitter"
                 onClick={(e) => e.preventDefault()}
                 aria-label="Travking on X / Twitter"
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7a1c1a]/60 border border-[#e0b860]/30 text-[#f7f2e9] hover:bg-[#e0b860] hover:text-[#140b09] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#151210] border border-[#a56e36]/45 text-[#e7bd64] hover:bg-[#e7bd64] hover:text-[#0e0904] transition-colors"
               >
                 <SocialIcon label="X / Twitter" path="M4 4l16 16M20 4L4 20" />
               </a>
@@ -58,7 +58,7 @@ export const Footer: React.FC = () => {
                 href="#linkedin"
                 onClick={(e) => e.preventDefault()}
                 aria-label="Travking on LinkedIn"
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7a1c1a]/60 border border-[#e0b860]/30 text-[#f7f2e9] hover:bg-[#e0b860] hover:text-[#140b09] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#151210] border border-[#a56e36]/45 text-[#e7bd64] hover:bg-[#e7bd64] hover:text-[#0e0904] transition-colors"
               >
                 <SocialIcon
                   label="LinkedIn"
@@ -69,7 +69,7 @@ export const Footer: React.FC = () => {
                 href="#facebook"
                 onClick={(e) => e.preventDefault()}
                 aria-label="Travking on Facebook"
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7a1c1a]/60 border border-[#e0b860]/30 text-[#f7f2e9] hover:bg-[#e0b860] hover:text-[#140b09] transition-colors"
+                className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#151210] border border-[#a56e36]/45 text-[#e7bd64] hover:bg-[#e7bd64] hover:text-[#0e0904] transition-colors"
               >
                 <SocialIcon
                   label="Facebook"
@@ -81,14 +81,14 @@ export const Footer: React.FC = () => {
 
           {/* Plan & Book */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#e0b860] mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#e7bd64] mb-4">
               Explore &amp; Plan
             </h3>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link
                   to="/trip-planner/step-1"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Build Your Own Trip
                 </Link>
@@ -96,7 +96,7 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/destinations"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Explore Destinations
                 </Link>
@@ -104,7 +104,7 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/hotels"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Central Hotels
                 </Link>
@@ -112,7 +112,7 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/trains"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Live Trains &amp; Buses
                 </Link>
@@ -120,7 +120,7 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/trips/solo"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Solo, Family &amp; Devotional Trips
                 </Link>
@@ -130,14 +130,14 @@ export const Footer: React.FC = () => {
 
           {/* Company & Partners */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#e0b860] mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#e7bd64] mb-4">
               Company &amp; Partners
             </h3>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link
                   to="/about"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   About Travking
                 </Link>
@@ -145,7 +145,7 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/partner"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Partner With Us
                 </Link>
@@ -153,7 +153,7 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/list-hotel"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   List Your Hotel
                 </Link>
@@ -161,7 +161,7 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/support"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Travel Support
                 </Link>
@@ -169,7 +169,7 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/contact"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Contact Us
                 </Link>
@@ -179,14 +179,14 @@ export const Footer: React.FC = () => {
 
           {/* Policies & Contact */}
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#e0b860] mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#e7bd64] mb-4">
               Policies &amp; Helpdesk
             </h3>
             <ul className="space-y-2.5 text-sm mb-5">
               <li>
                 <Link
                   to="/privacy"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Privacy Policy
                 </Link>
@@ -194,7 +194,7 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/terms"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   Terms and Conditions
                 </Link>
@@ -202,30 +202,30 @@ export const Footer: React.FC = () => {
               <li>
                 <Link
                   to="/my-trips"
-                  className="hover:text-[#e0b860] transition-colors"
+                  className="hover:text-[#f7e6c4] transition-colors"
                 >
                   My Trips &amp; Bookings
                 </Link>
               </li>
             </ul>
-            <div className="space-y-2 text-xs text-[#f7f2e9]/75">
+            <div className="space-y-2 text-xs text-[#f5f4f7]/62">
               <div className="flex items-center gap-2">
-                <Mail className="h-3.5 w-3.5 text-[#e0b860] shrink-0" />
+                <Mail className="h-3.5 w-3.5 text-[#e7bd64] shrink-0" />
                 <span>support@travking.example</span>
               </div>
               <div className="flex items-center gap-2">
-                <Phone className="h-3.5 w-3.5 text-[#e0b860] shrink-0" />
+                <Phone className="h-3.5 w-3.5 text-[#e7bd64] shrink-0" />
                 <span>+91 80 4000 1234 (Sample Helpline)</span>
               </div>
               <div className="flex items-center gap-2">
-                <MapPin className="h-3.5 w-3.5 text-[#e0b860] shrink-0" />
+                <MapPin className="h-3.5 w-3.5 text-[#e7bd64] shrink-0" />
                 <span>Bengaluru, Karnataka, India</span>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="mt-10 pt-6 border-t border-[#e0b860]/20 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#f7f2e9]/70">
+        <div className="mt-10 pt-6 border-t border-[#a56e36]/25 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#f5f4f7]/55">
           <p>
             © {new Date().getFullYear()} Travking Travel Technologies — Your
             Journey, Your Rules.

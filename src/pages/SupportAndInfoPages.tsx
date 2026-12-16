@@ -31,16 +31,16 @@ export const TravelSupportPage: React.FC = () => {
   };
 
   return (
-    <main className="min-h-screen bg-[#f3e3d6] py-10">
+    <main className="min-h-screen bg-[#0e0904] py-10">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="space-y-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#a8823c]">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#e7bd64]">
             Travking Helpdesk
           </span>
-          <h1 className="font-display text-3xl font-extrabold text-[#2a1210]">
+          <h1 className="font-display text-3xl font-extrabold text-[#f5f4f7]">
             Travel Support &amp; FAQs
           </h1>
-          <p className="text-sm text-[#6e5a52]">
+          <p className="text-sm text-[#a9a29a]">
             Guidance on customizing bus/train trips, central hotel selection,
             and how sample prototype data works before live carrier APIs go
             online.
@@ -68,26 +68,26 @@ export const TravelSupportPage: React.FC = () => {
           ].map((faq) => (
             <div
               key={faq.q}
-              className="rounded-2xl border border-[#b8924a]/35 bg-[#f7f2e9] p-5 space-y-2"
+              className="rounded-2xl border border-[#a56e36]/35 bg-[#151210] p-5 space-y-2"
             >
-              <div className="flex items-start gap-2 font-display text-sm font-bold text-[#2a1210]">
-                <HelpCircle className="h-4 w-4 text-[#c7483b] shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 font-display text-sm font-bold text-[#f5f4f7]">
+                <HelpCircle className="h-4 w-4 text-[#e7bd64] shrink-0 mt-0.5" />
                 <span>{faq.q}</span>
               </div>
-              <p className="text-xs sm:text-sm text-[#6e5a52] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#a9a29a] leading-relaxed">
                 {faq.a}
               </p>
             </div>
           ))}
         </div>
 
-        <section className="rounded-3xl border border-[#b8924a]/35 bg-[#f7f2e9] p-6 sm:p-8 space-y-4">
-          <h2 className="font-display text-xl font-bold text-[#2a1210]">
+        <section className="rounded-3xl border border-[#a56e36]/35 bg-[#151210] p-6 sm:p-8 space-y-4">
+          <h2 className="font-display text-xl font-bold text-[#f5f4f7]">
             Submit a Travel Support Request
           </h2>
           {submitted ? (
-            <div className="rounded-2xl bg-[#efe0cf] border border-[#b8924a]/45 p-5 flex items-start gap-3 text-sm text-[#2a1210]">
-              <CheckCircle2 className="h-5 w-5 text-[#15803D] shrink-0 mt-0.5" />
+            <div className="rounded-2xl bg-[#282420] border border-[#a56e36]/45 p-5 flex items-start gap-3 text-sm text-[#f5f4f7]">
+              <CheckCircle2 className="h-5 w-5 text-[#4ade80] shrink-0 mt-0.5" />
               <div>
                 <strong>Support Request Recorded (Demo):</strong> Thank you,{' '}
                 {name}. In production, a ticket confirmation would be emailed to{' '}
@@ -97,7 +97,7 @@ export const TravelSupportPage: React.FC = () => {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+                <p className="rounded-xl bg-[#f5f4f7]/90 border border-rose-500/40 px-3 py-2 text-xs text-rose-300">
                   {error}
                 </p>
               )}
@@ -107,19 +107,19 @@ export const TravelSupportPage: React.FC = () => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your Name"
-                  className="rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm"
+                  className="rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm"
                 />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Your Email"
-                  className="rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm"
+                  className="rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm"
                 />
                 <select
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
-                  className="rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm"
+                  className="rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm"
                 >
                   <option>Trip Planner Assistance</option>
                   <option>Bus / Train Query</option>
@@ -132,11 +132,11 @@ export const TravelSupportPage: React.FC = () => {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Describe how we can help..."
-                className="w-full rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm"
+                className="w-full rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-[#7a1c1a] px-6 py-2.5 text-sm font-bold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
+                className="rounded-xl bg-[#e7bd64] px-6 py-2.5 text-sm font-bold text-[#0e0904] hover:bg-[#f7e6c4] cursor-pointer"
               >
                 Send Support Message
               </button>
@@ -173,22 +173,22 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
   };
 
   return (
-    <main className="min-h-screen bg-[#f3e3d6] py-10">
+    <main className="min-h-screen bg-[#0e0904] py-10">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 space-y-6">
         {page === 'about' && (
-          <section className="rounded-3xl border border-[#b8924a]/35 bg-[#f7f2e9] p-7 sm:p-10 space-y-5">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#a8823c]">
+          <section className="rounded-3xl border border-[#a56e36]/35 bg-[#151210] p-7 sm:p-10 space-y-5">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#e7bd64]">
               Our Startup Story
             </span>
-            <h1 className="font-display text-3xl font-extrabold text-[#2a1210]">
+            <h1 className="font-display text-3xl font-extrabold text-[#f5f4f7]">
               About Travking — Your Journey, Your Rules
             </h1>
-            <p className="text-sm sm:text-base text-[#6e5a52] leading-relaxed">
+            <p className="text-sm sm:text-base text-[#a9a29a] leading-relaxed">
               Travking was built around a simple frustration: traditional travel
               sites sell scattered tickets and faraway hotel deals separately,
               forcing travellers to guess city transit and waste hours commuting.
             </p>
-            <p className="text-sm sm:text-base text-[#6e5a52] leading-relaxed">
+            <p className="text-sm sm:text-base text-[#a9a29a] leading-relaxed">
               With Travking’s core customization flow, you start by picking your
               destination and affordable bus or train route, select the tourist
               attractions you actually care about (with entry fees clearly noted),
@@ -197,7 +197,7 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
             </p>
             <Link
               to="/trip-planner/step-1"
-              className="inline-block rounded-xl bg-[#7a1c1a] text-[#f7f2e9] px-5 py-3 text-sm font-bold hover:bg-[#5e1412]"
+              className="inline-block rounded-xl bg-[#e7bd64] text-[#0e0904] px-5 py-3 text-sm font-bold hover:bg-[#f7e6c4]"
             >
               Try Build Your Own Trip →
             </Link>
@@ -205,8 +205,8 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
         )}
 
         {(page === 'contact' || page === 'partner' || page === 'list_hotel') && (
-          <section className="rounded-3xl border border-[#b8924a]/35 bg-[#f7f2e9] p-7 sm:p-10 space-y-6">
-            <div className="flex items-center gap-2 text-[#c7483b] text-xs font-bold uppercase tracking-wider">
+          <section className="rounded-3xl border border-[#a56e36]/35 bg-[#151210] p-7 sm:p-10 space-y-6">
+            <div className="flex items-center gap-2 text-[#e7bd64] text-xs font-bold uppercase tracking-wider">
               {page === 'list_hotel' ? (
                 <Building2 className="h-4 w-4" />
               ) : page === 'partner' ? (
@@ -223,7 +223,7 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
               </span>
             </div>
 
-            <h1 className="font-display text-3xl font-extrabold text-[#2a1210]">
+            <h1 className="font-display text-3xl font-extrabold text-[#f5f4f7]">
               {page === 'list_hotel'
                 ? 'List Your Hotel on Travking'
                 : page === 'partner'
@@ -231,7 +231,7 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
                 : 'Contact Us'}
             </h1>
 
-            <p className="text-sm text-[#6e5a52] leading-relaxed">
+            <p className="text-sm text-[#a9a29a] leading-relaxed">
               {page === 'list_hotel'
                 ? 'Connect your centrally located hotel, heritage stay, or homestay with travellers actively planning custom trips near your neighbourhood.'
                 : page === 'partner'
@@ -241,20 +241,20 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
 
             {page === 'contact' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div className="rounded-2xl bg-[#fbf6ee] border border-[#b8924a]/35 p-4 flex items-center gap-3">
-                  <Mail className="h-5 w-5 text-[#c7483b]" />
+                <div className="rounded-2xl bg-[#1d1712] border border-[#a56e36]/35 p-4 flex items-center gap-3">
+                  <Mail className="h-5 w-5 text-[#e7bd64]" />
                   <div>
-                    <div className="font-bold text-[#2a1210]">Email</div>
-                    <div className="text-[#6e5a52] text-xs">
+                    <div className="font-bold text-[#f5f4f7]">Email</div>
+                    <div className="text-[#a9a29a] text-xs">
                       hello@travking.example
                     </div>
                   </div>
                 </div>
-                <div className="rounded-2xl bg-[#fbf6ee] border border-[#b8924a]/35 p-4 flex items-center gap-3">
-                  <Phone className="h-5 w-5 text-[#c7483b]" />
+                <div className="rounded-2xl bg-[#1d1712] border border-[#a56e36]/35 p-4 flex items-center gap-3">
+                  <Phone className="h-5 w-5 text-[#e7bd64]" />
                   <div>
-                    <div className="font-bold text-[#2a1210]">Helpline</div>
-                    <div className="text-[#6e5a52] text-xs">
+                    <div className="font-bold text-[#f5f4f7]">Helpline</div>
+                    <div className="text-[#a9a29a] text-xs">
                       +91 80 4000 1234 (Sample)
                     </div>
                   </div>
@@ -263,7 +263,7 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
             )}
 
             {sent ? (
-              <div className="rounded-2xl bg-[#efe0cf] border border-[#b8924a]/45 p-5 text-sm text-[#2a1210]">
+              <div className="rounded-2xl bg-[#282420] border border-[#a56e36]/45 p-5 text-sm text-[#f5f4f7]">
                 <strong>Inquiry Recorded (Prototype):</strong> Thanks, {formName}!
                 Our partnership team would respond to {formEmail} once connected
                 to a live CRM endpoint.
@@ -281,7 +281,7 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
                         ? 'Property & Owner Name'
                         : 'Your Name / Organization'
                     }
-                    className="rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm"
+                    className="rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm"
                   />
                   <input
                     required
@@ -289,7 +289,7 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
                     value={formEmail}
                     onChange={(e) => setFormEmail(e.target.value)}
                     placeholder="Business Email"
-                    className="rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm"
+                    className="rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm"
                   />
                 </div>
                 <textarea
@@ -301,11 +301,11 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
                       ? 'City, neighbourhood, nearby attractions, room count...'
                       : 'Tell us how you would like to connect with Travking...'
                   }
-                  className="w-full rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-3.5 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-3.5 py-2.5 text-sm"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#7a1c1a] px-6 py-2.5 text-sm font-bold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
+                  className="rounded-xl bg-[#e7bd64] px-6 py-2.5 text-sm font-bold text-[#0e0904] hover:bg-[#f7e6c4] cursor-pointer"
                 >
                   Submit Inquiry
                 </button>
@@ -315,16 +315,16 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
         )}
 
         {(page === 'privacy' || page === 'terms') && (
-          <section className="rounded-3xl border border-[#b8924a]/35 bg-[#f7f2e9] p-7 sm:p-10 space-y-4">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#a8823c]">
+          <section className="rounded-3xl border border-[#a56e36]/35 bg-[#151210] p-7 sm:p-10 space-y-4">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#e7bd64]">
               <Shield className="h-4 w-4" />
               <span>Travking Legal Overview (Prototype)</span>
             </div>
-            <h1 className="font-display text-3xl font-extrabold text-[#2a1210]">
+            <h1 className="font-display text-3xl font-extrabold text-[#f5f4f7]">
               {page === 'privacy' ? 'Privacy Policy' : 'Terms and Conditions'}
             </h1>
             {page === 'privacy' ? (
-              <div className="space-y-3 text-sm text-[#6e5a52] leading-relaxed">
+              <div className="space-y-3 text-sm text-[#a9a29a] leading-relaxed">
                 <p>
                   In this prototype build, all custom trip plans, wishlist items,
                   profile preferences, and sample booking records remain strictly
@@ -339,7 +339,7 @@ export const InfoAndPartnerPage: React.FC<InfoPageProps> = ({ page }) => {
                 </p>
               </div>
             ) : (
-              <div className="space-y-3 text-sm text-[#6e5a52] leading-relaxed">
+              <div className="space-y-3 text-sm text-[#a9a29a] leading-relaxed">
                 <p>
                   Fares, schedules, hotel descriptions, and promotional codes in
                   prototype sections carry sample data or open-API estimates.

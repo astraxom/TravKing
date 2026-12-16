@@ -7,7 +7,7 @@ interface TripPlannerPageProps {
 
 export const TripPlannerPage: React.FC<TripPlannerPageProps> = ({ step = 1 }) => {
   return (
-    <main className="min-h-screen bg-[#f3e3d6]">
+    <main className="min-h-screen bg-[#0e0904]">
       <BuildYourOwnTrip standalonePage activeStep={step} />
     </main>
   );

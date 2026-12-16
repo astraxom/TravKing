@@ -249,19 +249,19 @@ export const FinalTicketAndBillsSection: React.FC<
          ================================================================= */}
       <section
         id="confirm-ticket-panel"
-        className="cream-card rounded-2xl p-5 sm:p-6 space-y-5 border-[#7a1c1a]/30"
+        className="cream-card rounded-2xl p-5 sm:p-6 space-y-5 border-[#e7bd64]/30"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#b8924a]/30 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#a56e36]/30 pb-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#7a1c1a]">
-              <Ticket className="h-4 w-4 text-[#c7483b]" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#e7bd64]">
+              <Ticket className="h-4 w-4 text-[#e7bd64]" />
               <span>Final Step · Confirm Your Ticket</span>
             </div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#2a1210] mt-0.5">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#f5f4f7] mt-0.5">
               Confirm {transport?.mode === 'bus' ? 'Bus' : 'Train'} Ticket &amp;
               Lock Your Trip
             </h2>
-            <p className="text-xs text-[#6e5a52] mt-0.5">
+            <p className="text-xs text-[#a9a29a] mt-0.5">
               Issue a Travking prototype ticket confirmation &amp; itemized bill
               below, or book live Indian Railways tickets directly via IRCTC.
             </p>
@@ -294,7 +294,7 @@ export const FinalTicketAndBillsSection: React.FC<
                       // ignore
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#7a1c1a] bg-[#fbf6ee] px-3.5 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#efe0cf]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#e7bd64] bg-[#1d1712] px-3.5 py-2 text-xs font-semibold text-[#e7bd64] hover:bg-[#282420]"
                 >
                   <span>
                     Make Confirmation on IRCTC ({handoff.coachCode} ·{' '}
@@ -317,7 +317,7 @@ export const FinalTicketAndBillsSection: React.FC<
                 }
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#c7483b] bg-[#fbf6ee] px-3.5 py-2 text-xs font-semibold text-[#c7483b] hover:bg-[#efe0cf]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#e7bd64] bg-[#1d1712] px-3.5 py-2 text-xs font-semibold text-[#e7bd64] hover:bg-[#282420]"
               >
                 <span>Open Hotel on OYO Official</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -326,7 +326,7 @@ export const FinalTicketAndBillsSection: React.FC<
             <button
               type="button"
               onClick={onOpenFullModalCheckout}
-              className="rounded-xl border border-[#b8924a]/45 bg-[#f3e3d6] px-3.5 py-2 text-xs font-semibold text-[#2a1210] hover:bg-[#efe0cf] cursor-pointer"
+              className="rounded-xl border border-[#a56e36]/45 bg-[#0e0904] px-3.5 py-2 text-xs font-semibold text-[#f5f4f7] hover:bg-[#282420] cursor-pointer"
             >
               Open Checkout Modal
             </button>
@@ -335,8 +335,8 @@ export const FinalTicketAndBillsSection: React.FC<
 
         {/* One-Way vs Round-Trip & Scope Selector */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 p-4 space-y-2.5">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#6e5a52]">
+          <div className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 p-4 space-y-2.5">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#a9a29a]">
               Ticket Journey Type
             </div>
             <div className="flex gap-2">
@@ -349,8 +349,8 @@ export const FinalTicketAndBillsSection: React.FC<
                 }}
                 className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${
                   breakdown.includeReturnTransport
-                    ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                    : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#2a1210]'
+                    ? 'bg-[#e7bd64] text-[#0e0904]'
+                    : 'bg-[#151210] border border-[#a56e36]/40 text-[#f5f4f7]'
                 }`}
               >
                 Round-Trip (
@@ -369,24 +369,24 @@ export const FinalTicketAndBillsSection: React.FC<
                 }}
                 className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${
                   !breakdown.includeReturnTransport
-                    ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                    : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#2a1210]'
+                    ? 'bg-[#e7bd64] text-[#0e0904]'
+                    : 'bg-[#151210] border border-[#a56e36]/40 text-[#f5f4f7]'
                 }`}
               >
                 One-Way ({formatINR(transport?.fareINR || 0)}/person)
               </button>
             </div>
-            <p className="text-[11px] text-[#6e5a52]">
+            <p className="text-[11px] text-[#a9a29a]">
               Onward ({transport?.mode.toUpperCase()}):{' '}
-              <strong className="text-[#2a1210]">
+              <strong className="text-[#f5f4f7]">
                 {transport?.operatorName} (#{transport?.serviceCode})
               </strong>{' '}
               · {transport?.departureTime} → {transport?.arrivalTime}
             </p>
             {breakdown.includeReturnTransport && (
-              <div className="pt-2 border-t border-[#b8924a]/25 space-y-1.5">
+              <div className="pt-2 border-t border-[#a56e36]/25 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-[#7a1c1a]">
+                  <span className="text-[11px] font-bold text-[#e7bd64]">
                     Return Mode ({destination.name} → {fromCity}):
                   </span>
                   <div className="inline-flex gap-1">
@@ -401,8 +401,8 @@ export const FinalTicketAndBillsSection: React.FC<
                         }}
                         className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize cursor-pointer ${
                           returnMode === m
-                            ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                            : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#2a1210]'
+                            ? 'bg-[#e7bd64] text-[#0e0904]'
+                            : 'bg-[#151210] border border-[#a56e36]/40 text-[#f5f4f7]'
                         }`}
                       >
                         {m === 'train' ? 'Return Train' : 'Return Bus'}
@@ -411,9 +411,9 @@ export const FinalTicketAndBillsSection: React.FC<
                   </div>
                 </div>
                 {returnTransport && (
-                  <p className="text-[11px] text-[#6e5a52]">
+                  <p className="text-[11px] text-[#a9a29a]">
                     Return ({returnTransport.mode.toUpperCase()}):{' '}
-                    <strong className="text-[#2a1210]">
+                    <strong className="text-[#f5f4f7]">
                       {returnTransport.operatorName} (#{returnTransport.serviceCode})
                     </strong>{' '}
                     · {returnTransport.departureTime} →{' '}
@@ -421,7 +421,7 @@ export const FinalTicketAndBillsSection: React.FC<
                     <button
                       type="button"
                       onClick={onJumpToTransportStep}
-                      className="text-[#c7483b] font-semibold hover:underline cursor-pointer ml-1"
+                      className="text-[#e7bd64] font-semibold hover:underline cursor-pointer ml-1"
                     >
                       Change route →
                     </button>
@@ -431,8 +431,8 @@ export const FinalTicketAndBillsSection: React.FC<
             )}
           </div>
 
-          <div className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 p-4 space-y-2.5">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#6e5a52]">
+          <div className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 p-4 space-y-2.5">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#a9a29a]">
               What Do You Want To Confirm?
             </div>
             <div className="grid grid-cols-3 gap-1.5">
@@ -453,17 +453,17 @@ export const FinalTicketAndBillsSection: React.FC<
                   }}
                   className={`rounded-lg px-2 py-2 text-[11px] font-semibold cursor-pointer transition-colors ${
                     confirmScope === opt.id
-                      ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                      : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#2a1210] hover:bg-[#efe0cf]'
+                      ? 'bg-[#e7bd64] text-[#0e0904]'
+                      : 'bg-[#151210] border border-[#a56e36]/40 text-[#f5f4f7] hover:bg-[#282420]'
                   }`}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-            <div className="text-xs text-[#6e5a52]">
+            <div className="text-xs text-[#a9a29a]">
               Payable for selection:{' '}
-              <strong className="text-[#7a1c1a] font-display text-sm">
+              <strong className="text-[#e7bd64] font-display text-sm">
                 {formatINR(scopeFinalPayable)}
               </strong>{' '}
               (incl. taxes {formatINR(selectedScopeNumbers.taxesINR)})
@@ -475,35 +475,35 @@ export const FinalTicketAndBillsSection: React.FC<
         {confirmedTicket && (
           <div
             data-testid="confirmed-ticket-card"
-            className="rounded-2xl border border-[#15803D]/35 bg-[#DCFCE7]/55 p-4 sm:p-5 space-y-3"
+            className="rounded-2xl border border-[#4ade80]/35 bg-[#12261a]/55 p-4 sm:p-5 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[#15803D] font-bold text-sm">
+              <div className="flex items-center gap-2 text-[#4ade80] font-bold text-sm">
                 <CheckCircle2 className="h-5 w-5" />
                 <span>
                   Ticket Confirmed ({confirmedTicket.status}) · Added to All
                   Bills Below
                 </span>
               </div>
-              <span className="font-mono text-xs font-bold bg-[#fbf6ee] border border-[#15803D]/30 text-[#15803D] rounded-lg px-2.5 py-1">
+              <span className="font-mono text-xs font-bold bg-[#1d1712] border border-[#4ade80]/30 text-[#4ade80] rounded-lg px-2.5 py-1">
                 REF: {confirmedTicket.referenceCode}
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[#2a1210]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[#f5f4f7]">
               <div>
-                <span className="text-[#6e5a52] block">Ticket / Plan</span>
+                <span className="text-[#a9a29a] block">Ticket / Plan</span>
                 <strong>{confirmedTicket.title}</strong>
               </div>
               <div>
-                <span className="text-[#6e5a52] block">Passenger</span>
+                <span className="text-[#a9a29a] block">Passenger</span>
                 <strong>
                   {confirmedTicket.contactName} ({confirmedTicket.travellersCount}{' '}
                   Travellers)
                 </strong>
               </div>
               <div>
-                <span className="text-[#6e5a52] block">Total Billed</span>
-                <strong className="font-display text-base text-[#7a1c1a]">
+                <span className="text-[#a9a29a] block">Total Billed</span>
+                <strong className="font-display text-base text-[#e7bd64]">
                   {formatINR(confirmedTicket.totalAmountINR)}
                 </strong>
               </div>
@@ -514,7 +514,7 @@ export const FinalTicketAndBillsSection: React.FC<
         {/* Inline Ticket Confirmation Form */}
         <form onSubmit={handleConfirmTicketSubmit} className="space-y-4">
           {formError && (
-            <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+            <div className="flex items-center gap-2 rounded-xl bg-[#f5f4f7]/90 border border-rose-500/40 px-3.5 py-2.5 text-xs font-medium text-rose-300">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{formError}</span>
             </div>
@@ -524,7 +524,7 @@ export const FinalTicketAndBillsSection: React.FC<
             <div>
               <label
                 htmlFor="confirm-passenger-name"
-                className="block text-xs font-semibold text-[#6e5a52] mb-1"
+                className="block text-xs font-semibold text-[#a9a29a] mb-1"
               >
                 Passenger Full Name *
               </label>
@@ -534,13 +534,13 @@ export const FinalTicketAndBillsSection: React.FC<
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 placeholder="e.g. Aarav Sharma"
-                className="stone-panel w-full rounded-xl px-3 py-2 text-xs sm:text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                className="stone-panel w-full rounded-xl px-3 py-2 text-xs sm:text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
               />
             </div>
             <div>
               <label
                 htmlFor="confirm-passenger-email"
-                className="block text-xs font-semibold text-[#6e5a52] mb-1"
+                className="block text-xs font-semibold text-[#a9a29a] mb-1"
               >
                 Ticket Email *
               </label>
@@ -550,13 +550,13 @@ export const FinalTicketAndBillsSection: React.FC<
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 placeholder="aarav@example.com"
-                className="stone-panel w-full rounded-xl px-3 py-2 text-xs sm:text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                className="stone-panel w-full rounded-xl px-3 py-2 text-xs sm:text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
               />
             </div>
             <div>
               <label
                 htmlFor="confirm-passenger-phone"
-                className="block text-xs font-semibold text-[#6e5a52] mb-1"
+                className="block text-xs font-semibold text-[#a9a29a] mb-1"
               >
                 Mobile Number *
               </label>
@@ -566,14 +566,14 @@ export const FinalTicketAndBillsSection: React.FC<
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder="+91 98765 43210"
-                className="stone-panel w-full rounded-xl px-3 py-2 text-xs sm:text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                className="stone-panel w-full rounded-xl px-3 py-2 text-xs sm:text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
             <div>
-              <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+              <label className="block text-xs font-semibold text-[#a9a29a] mb-1">
                 Payment Mode Placeholder
               </label>
               <div className="flex flex-wrap gap-2">
@@ -590,8 +590,8 @@ export const FinalTicketAndBillsSection: React.FC<
                     onClick={() => setPaymentMethod(m)}
                     className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer ${
                       paymentMethod === m
-                        ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                        : 'bg-[#fbf6ee] border border-[#b8924a]/40 text-[#2a1210]'
+                        ? 'bg-[#e7bd64] text-[#0e0904]'
+                        : 'bg-[#1d1712] border border-[#a56e36]/40 text-[#f5f4f7]'
                     }`}
                   >
                     <CreditCard className="h-3 w-3" />
@@ -602,7 +602,7 @@ export const FinalTicketAndBillsSection: React.FC<
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+              <label className="block text-xs font-semibold text-[#a9a29a] mb-1">
                 Apply Promo Code (MYRULES15 / RAILBUS400 / CENTRAL12)
               </label>
               <div className="flex gap-2">
@@ -611,12 +611,12 @@ export const FinalTicketAndBillsSection: React.FC<
                   value={promoCode}
                   onChange={(e) => setPromoCode(e.target.value)}
                   placeholder="Enter code..."
-                  className="stone-panel flex-1 rounded-xl px-3 py-2 text-xs uppercase text-[#2a1210]"
+                  className="stone-panel flex-1 rounded-xl px-3 py-2 text-xs uppercase text-[#f5f4f7]"
                 />
                 <button
                   type="button"
                   onClick={handleApplyPromo}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#b8924a]/45 bg-[#efe0cf] px-3.5 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#e5d0b8] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#a56e36]/45 bg-[#282420] px-3.5 py-2 text-xs font-semibold text-[#e7bd64] hover:bg-[#332b22] cursor-pointer"
                 >
                   <Tag className="h-3.5 w-3.5" />
                   <span>Apply</span>
@@ -626,25 +626,25 @@ export const FinalTicketAndBillsSection: React.FC<
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-            <label className="flex items-start gap-2 text-[11.5px] text-[#6e5a52] cursor-pointer">
+            <label className="flex items-start gap-2 text-[11.5px] text-[#a9a29a] cursor-pointer">
               <input
                 type="checkbox"
                 checked={acknowledgeSample}
                 onChange={(e) => setAcknowledgeSample(e.target.checked)}
-                className="mt-0.5 accent-[#7a1c1a]"
+                className="mt-0.5 accent-[#e7bd64]"
               />
               <span>
                 Sample prototype confirmation (generates a receipt bill locally
-                for <strong className="text-[#2a1210]">{formatINR(scopeFinalPayable)}</strong>{' '}
+                for <strong className="text-[#f5f4f7]">{formatINR(scopeFinalPayable)}</strong>{' '}
                 without charging live payment).
               </span>
             </label>
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7a1c1a] px-6 py-3 text-xs sm:text-sm font-bold text-[#f7f2e9] hover:bg-[#5e1412] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#e7bd64] px-6 py-3 text-xs sm:text-sm font-bold text-[#0e0904] hover:bg-[#f7e6c4] transition-colors cursor-pointer shrink-0"
             >
-              <ShieldCheck className="h-4 w-4 text-[#e0b860]" />
+              <ShieldCheck className="h-4 w-4 text-[#0e0904]" />
               <span>Confirm My Ticket ({formatINR(scopeFinalPayable)})</span>
             </button>
           </div>
@@ -658,13 +658,13 @@ export const FinalTicketAndBillsSection: React.FC<
         id="all-bills-section"
         className="cream-card rounded-2xl p-5 sm:p-6 space-y-6"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#b8924a]/35 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#a56e36]/35 pb-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#a8823c]">
-              <Receipt className="h-4 w-4 text-[#7a1c1a]" />
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#e7bd64]">
+              <Receipt className="h-4 w-4 text-[#e7bd64]" />
               <span>Complete Billing &amp; Expense Statement</span>
             </div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#2a1210] mt-0.5">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#f5f4f7] mt-0.5">
               All Trip Bills &amp; Confirmed Receipts
             </h2>
           </div>
@@ -672,7 +672,7 @@ export const FinalTicketAndBillsSection: React.FC<
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#b8924a]/45 bg-[#fbf6ee] px-4 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#a56e36]/45 bg-[#1d1712] px-4 py-2 text-xs font-semibold text-[#e7bd64] hover:bg-[#282420] cursor-pointer self-start sm:self-auto"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Print All Bills</span>
@@ -682,23 +682,23 @@ export const FinalTicketAndBillsSection: React.FC<
         {/* PART A: 4-PART ITEMIZED CURRENT TRIP BILL */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Bill 1: Transport */}
-          <div className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 p-4 space-y-2">
-            <div className="flex items-center justify-between border-b border-[#b8924a]/25 pb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#7a1c1a]">
+          <div className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 p-4 space-y-2">
+            <div className="flex items-center justify-between border-b border-[#a56e36]/25 pb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#e7bd64]">
                 Bill 1 · Transport Ticket
               </span>
-              <span className="font-display text-sm font-bold text-[#2a1210]">
+              <span className="font-display text-sm font-bold text-[#f5f4f7]">
                 {formatINR(breakdown.transportBaseINR + breakdown.transportTaxesINR)}
               </span>
             </div>
-            <div className="text-xs text-[#6e5a52] space-y-1">
+            <div className="text-xs text-[#a9a29a] space-y-1">
               <div className="flex justify-between gap-2">
                 <span>
                   Onward ({transport?.mode.toUpperCase() || 'TRANSIT'}):{' '}
                   {transport?.operatorName || 'Train / Bus'} (#
                   {transport?.serviceCode || 'N/A'})
                 </span>
-                <span className="font-semibold text-[#2a1210] shrink-0">
+                <span className="font-semibold text-[#f5f4f7] shrink-0">
                   {formatINR(breakdown.onwardTransportBaseINR)}
                 </span>
               </div>
@@ -710,7 +710,7 @@ export const FinalTicketAndBillsSection: React.FC<
                     ): {returnTransport?.operatorName || 'Return Service'} (#
                     {returnTransport?.serviceCode || 'N/A'})
                   </span>
-                  <span className="font-semibold text-[#2a1210] shrink-0">
+                  <span className="font-semibold text-[#f5f4f7] shrink-0">
                     {formatINR(breakdown.returnTransportBaseINR)}
                   </span>
                 </div>
@@ -726,19 +726,19 @@ export const FinalTicketAndBillsSection: React.FC<
           </div>
 
           {/* Bill 2: Central Hotel */}
-          <div className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 p-4 space-y-2">
-            <div className="flex items-center justify-between border-b border-[#b8924a]/25 pb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#7a1c1a]">
+          <div className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 p-4 space-y-2">
+            <div className="flex items-center justify-between border-b border-[#a56e36]/25 pb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#e7bd64]">
                 Bill 2 · Hotel &amp; Stay
               </span>
-              <span className="font-display text-sm font-bold text-[#2a1210]">
+              <span className="font-display text-sm font-bold text-[#f5f4f7]">
                 {formatINR(breakdown.hotelBaseINR + breakdown.hotelTaxesINR)}
               </span>
             </div>
-            <div className="text-xs text-[#6e5a52] space-y-1">
+            <div className="text-xs text-[#a9a29a] space-y-1">
               <div className="flex justify-between gap-2">
                 <span>{hotel?.name || 'Central Hotel'}</span>
-                <span className="font-semibold text-[#2a1210]">
+                <span className="font-semibold text-[#f5f4f7]">
                   {formatINR(breakdown.hotelBaseINR)}
                 </span>
               </div>
@@ -752,24 +752,24 @@ export const FinalTicketAndBillsSection: React.FC<
           </div>
 
           {/* Bill 3: Attractions Entry Tickets */}
-          <div className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 p-4 space-y-2">
-            <div className="flex items-center justify-between border-b border-[#b8924a]/25 pb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#7a1c1a]">
+          <div className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 p-4 space-y-2">
+            <div className="flex items-center justify-between border-b border-[#a56e36]/25 pb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#e7bd64]">
                 Bill 3 · Attractions ({activeAttractionsForBill.length})
               </span>
-              <span className="font-display text-sm font-bold text-[#2a1210]">
+              <span className="font-display text-sm font-bold text-[#f5f4f7]">
                 {formatINR(breakdown.attractionEntryINR)}
               </span>
             </div>
-            <ul className="text-xs text-[#6e5a52] space-y-1 max-h-32 overflow-y-auto pr-1">
+            <ul className="text-xs text-[#a9a29a] space-y-1 max-h-32 overflow-y-auto pr-1">
               {activeAttractionsForBill.map((attr) => (
                 <li key={attr.id} className="flex justify-between gap-2">
                   <span className="truncate">{attr.title}</span>
                   <span
                     className={
                       attr.estimatedCostINR === 0
-                        ? 'text-[#15803D] font-semibold shrink-0'
-                        : 'text-[#2a1210] font-semibold shrink-0'
+                        ? 'text-[#4ade80] font-semibold shrink-0'
+                        : 'text-[#f5f4f7] font-semibold shrink-0'
                     }
                   >
                     {attr.estimatedCostINR === 0
@@ -782,12 +782,12 @@ export const FinalTicketAndBillsSection: React.FC<
           </div>
 
           {/* Bill 4: Local Transit, Meals & Custom Itinerary Stops */}
-          <div className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 p-4 space-y-2">
-            <div className="flex items-center justify-between border-b border-[#b8924a]/25 pb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#7a1c1a]">
+          <div className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 p-4 space-y-2">
+            <div className="flex items-center justify-between border-b border-[#a56e36]/25 pb-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#e7bd64]">
                 Bill 4 · Local Transit, Meals &amp; Custom Stops
               </span>
-              <span className="font-display text-sm font-bold text-[#2a1210]">
+              <span className="font-display text-sm font-bold text-[#f5f4f7]">
                 {formatINR(
                   breakdown.localTransitINR +
                     breakdown.mealsINR +
@@ -795,29 +795,61 @@ export const FinalTicketAndBillsSection: React.FC<
                 )}
               </span>
             </div>
-            <div className="text-xs text-[#6e5a52] space-y-1">
+            <div className="text-xs text-[#a9a29a] space-y-1">
               <div className="flex justify-between gap-2">
                 <span>
-                  Local Transit ({localTransport?.mode || 'Auto/Cab'} ·{' '}
+                  Local Transit ({localTransport?.mode || 'City Bus / Auto'} ·{' '}
                   {breakdown.totalDays}D)
                 </span>
-                <span className="font-semibold text-[#2a1210]">
+                <span className="font-semibold text-[#f5f4f7]">
                   {formatINR(breakdown.localTransitINR)}
                 </span>
               </div>
-              <div className="flex justify-between gap-2">
-                <span>
-                  Meals Allowance ({breakdown.totalDays}D ×{' '}
-                  {breakdown.travellers} travellers)
-                </span>
-                <span className="font-semibold text-[#2a1210]">
-                  {formatINR(breakdown.mealsINR)}
-                </span>
-              </div>
+              {typeof breakdown.breakfastINR === 'number' &&
+              typeof breakdown.lunchDinnerINR === 'number' ? (
+                <>
+                  <div className="flex justify-between gap-2">
+                    <span>
+                      Breakfast ({formatINR(breakdown.dailyBreakfastPerPaxINR || 90)}
+                      /pax × {breakdown.totalDays}D × {breakdown.travellers})
+                    </span>
+                    <span className="font-semibold text-[#f5f4f7]">
+                      {formatINR(breakdown.breakfastINR)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span>
+                      Lunch ({formatINR(breakdown.dailyLunchPerPaxINR || 210)}) +
+                      Dinner ({formatINR(breakdown.dailyDinnerPerPaxINR || 240)}) ={' '}
+                      <strong className="text-[#4ade80]">
+                        {formatINR(breakdown.dailyLunchPlusDinnerPerPaxINR || 450)}/pax
+                      </strong>{' '}
+                      (≤₹500 max ·{' '}
+                      {breakdown.mealIntelSource === 'google_reviews'
+                        ? 'Google Reviews'
+                        : 'City Budget'}
+                      )
+                    </span>
+                    <span className="font-semibold text-[#f5f4f7] shrink-0">
+                      {formatINR(breakdown.lunchDinnerINR)}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex justify-between gap-2">
+                  <span>
+                    Meals Allowance ({breakdown.totalDays}D ×{' '}
+                    {breakdown.travellers} travellers)
+                  </span>
+                  <span className="font-semibold text-[#f5f4f7]">
+                    {formatINR(breakdown.mealsINR)}
+                  </span>
+                </div>
+              )}
               {paidCustomStops.map((stop) => (
                 <div key={stop.id} className="flex justify-between gap-2">
                   <span className="truncate">Custom: {stop.title}</span>
-                  <span className="font-semibold text-[#7a1c1a] shrink-0">
+                  <span className="font-semibold text-[#e7bd64] shrink-0">
                     {formatINR(stop.estimatedCostINR * breakdown.travellers)}
                   </span>
                 </div>
@@ -827,22 +859,22 @@ export const FinalTicketAndBillsSection: React.FC<
         </div>
 
         {/* Consolidated Total Bar */}
-        <div className="rounded-2xl bg-[#efe0cf] border border-[#b8924a]/45 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-[#6e5a52] space-y-0.5">
+        <div className="rounded-2xl bg-[#282420] border border-[#a56e36]/45 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-[#a9a29a] space-y-0.5">
             <div>
               Base Subtotal:{' '}
-              <strong className="text-[#2a1210]">
+              <strong className="text-[#f5f4f7]">
                 {formatINR(breakdown.baseSubtotalINR)}
               </strong>{' '}
               · Est. Taxes &amp; Fees:{' '}
-              <strong className="text-[#2a1210]">
+              <strong className="text-[#f5f4f7]">
                 {formatINR(breakdown.totalTaxesAndFeesINR)}
               </strong>
               {discountINR > 0 && (
                 <>
                   {' '}
                   · Promo ({appliedPromo}):{' '}
-                  <strong className="text-[#15803D]">
+                  <strong className="text-[#4ade80]">
                     -{formatINR(discountINR)}
                   </strong>
                 </>
@@ -854,10 +886,10 @@ export const FinalTicketAndBillsSection: React.FC<
           </div>
 
           <div className="sm:text-right">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7a1c1a] block">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#e7bd64] block">
               Total Estimated Trip Bill
             </span>
-            <span className="font-display text-2xl font-extrabold text-[#2a1210]">
+            <span className="font-display text-2xl font-extrabold text-[#f5f4f7]">
               {formatINR(
                 Math.max(0, breakdown.grandTotalINR - (confirmScope === 'full_trip' ? discountINR : 0))
               )}
@@ -866,23 +898,23 @@ export const FinalTicketAndBillsSection: React.FC<
         </div>
 
         {/* PART B: ALL CONFIRMED TICKET & BOOKING BILLS LEDGER */}
-        <div className="space-y-3 pt-2 border-t border-[#b8924a]/30">
+        <div className="space-y-3 pt-2 border-t border-[#a56e36]/30">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-[#7a1c1a]" />
-              <h3 className="font-display text-base sm:text-lg font-bold text-[#2a1210]">
+              <FileText className="h-4 w-4 text-[#e7bd64]" />
+              <h3 className="font-display text-base sm:text-lg font-bold text-[#f5f4f7]">
                 All Confirmed Bills &amp; Receipts ({bookings.length})
               </h3>
             </div>
             <div className="flex items-center gap-3 text-xs">
               {bookings.length > 0 && (
-                <span className="font-semibold text-[#7a1c1a]">
+                <span className="font-semibold text-[#e7bd64]">
                   Total Billed: {formatINR(totalConfirmedBillsINR)}
                 </span>
               )}
               <Link
                 to="/my-trips"
-                className="font-semibold text-[#c7483b] hover:underline"
+                className="font-semibold text-[#e7bd64] hover:underline"
               >
                 Open My Trips History →
               </Link>
@@ -890,9 +922,9 @@ export const FinalTicketAndBillsSection: React.FC<
           </div>
 
           {bookings.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#b8924a]/50 bg-[#fbf6ee] p-6 text-center text-xs text-[#6e5a52]">
+            <div className="rounded-xl border border-dashed border-[#a56e36]/50 bg-[#1d1712] p-6 text-center text-xs text-[#a9a29a]">
               No confirmed ticket or hotel bills yet. Use{' '}
-              <strong className="text-[#7a1c1a]">Confirm My Ticket</strong>{' '}
+              <strong className="text-[#e7bd64]">Confirm My Ticket</strong>{' '}
               above to generate your itemized receipt here.
             </div>
           ) : (
@@ -900,25 +932,25 @@ export const FinalTicketAndBillsSection: React.FC<
               {bookings.map((bk) => (
                 <div
                   key={bk.id}
-                  className="rounded-xl border border-[#b8924a]/35 bg-[#fbf6ee] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-xl border border-[#a56e36]/35 bg-[#1d1712] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[11px] font-bold text-[#7a1c1a] bg-[#efe0cf] border border-[#b8924a]/40 rounded-md px-2 py-0.5">
+                      <span className="font-mono text-[11px] font-bold text-[#e7bd64] bg-[#282420] border border-[#a56e36]/40 rounded-md px-2 py-0.5">
                         {bk.referenceCode}
                       </span>
-                      <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10.5px] font-semibold text-[#15803D]">
+                      <span className="rounded-full bg-[#12261a] px-2 py-0.5 text-[10.5px] font-semibold text-[#4ade80]">
                         {bk.status}
                       </span>
-                      <span className="text-[11px] uppercase font-bold text-[#a8823c]">
+                      <span className="text-[11px] uppercase font-bold text-[#e7bd64]">
                         {bk.bookingType.replace('_', ' ')}
                       </span>
                     </div>
-                    <div className="font-display text-sm font-bold text-[#2a1210]">
+                    <div className="font-display text-sm font-bold text-[#f5f4f7]">
                       {bk.title}
                     </div>
-                    <div className="text-xs text-[#6e5a52]">{bk.subtitle}</div>
-                    <div className="text-[11px] text-[#6e5a52]">
+                    <div className="text-xs text-[#a9a29a]">{bk.subtitle}</div>
+                    <div className="text-[11px] text-[#a9a29a]">
                       Base {formatINR(bk.baseFareINR)} + Taxes{' '}
                       {formatINR(bk.taxesAndFeesINR)}
                       {bk.discountINR > 0
@@ -929,13 +961,13 @@ export const FinalTicketAndBillsSection: React.FC<
                   </div>
 
                   <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-                    <div className="font-display text-lg font-extrabold text-[#2a1210]">
+                    <div className="font-display text-lg font-extrabold text-[#f5f4f7]">
                       {formatINR(bk.totalAmountINR)}
                     </div>
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#b8924a]/45 px-2.5 py-1 text-[11px] font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#a56e36]/45 px-2.5 py-1 text-[11px] font-semibold text-[#e7bd64] hover:bg-[#282420] cursor-pointer"
                     >
                       <Printer className="h-3 w-3" />
                       <span>Print Bill</span>

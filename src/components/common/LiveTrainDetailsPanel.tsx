@@ -64,7 +64,7 @@ export const LiveTrainDetailsPanel: React.FC<LiveTrainDetailsPanelProps> = ({
           type="button"
           onClick={handleLoadDetails}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-[#DCFCE7]/70 px-2.5 py-1 text-[11px] font-semibold text-[#15803D] hover:bg-[#DCFCE7] cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#4ade80]/35 bg-[#12261a]/70 px-2.5 py-1 text-[11px] font-semibold text-[#4ade80] hover:bg-[#12261a] cursor-pointer disabled:opacity-60"
         >
           {loading ? (
             <Loader2 className="h-3 w-3 animate-spin" />
@@ -82,20 +82,20 @@ export const LiveTrainDetailsPanel: React.FC<LiveTrainDetailsPanelProps> = ({
   }
 
   return (
-    <div className="mt-2.5 rounded-xl border border-[#b8924a]/35 bg-[#f3e3d6]/65 p-2.5 space-y-2">
+    <div className="mt-2.5 rounded-xl border border-[#a56e36]/35 bg-[#0e0904]/65 p-2.5 space-y-2">
       {details.error && (
-        <p className="text-[11px] font-medium text-[#7a1c1a]">{details.error}</p>
+        <p className="text-[11px] font-medium text-[#e7bd64]">{details.error}</p>
       )}
 
       {details.availableClasses && details.availableClasses.length > 0 && (
-        <div className="text-[10.5px] text-[#6e5a52]">
-          <span className="font-bold uppercase tracking-wider text-[#2a1210]">
+        <div className="text-[10.5px] text-[#a9a29a]">
+          <span className="font-bold uppercase tracking-wider text-[#f5f4f7]">
             RailRadar Classes:
           </span>{' '}
           {details.availableClasses.join(', ')}
           {details.avgSpeedKmph ? ` · Avg ${details.avgSpeedKmph} km/h` : ''}
           {details.coachPosition ? (
-            <span className="block truncate text-[10px] text-[#6e5a52]/85 mt-0.5">
+            <span className="block truncate text-[10px] text-[#f5f4f7]/60 mt-0.5">
               Rake: {details.coachPosition}
             </span>
           ) : null}
@@ -104,7 +104,7 @@ export const LiveTrainDetailsPanel: React.FC<LiveTrainDetailsPanelProps> = ({
 
       {details.fares.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#6e5a52] mr-1">
+          <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#a9a29a] mr-1">
             Live Fares:
           </span>
           {details.fares.map((f) => {
@@ -122,8 +122,8 @@ export const LiveTrainDetailsPanel: React.FC<LiveTrainDetailsPanelProps> = ({
                 }}
                 className={`rounded-md px-2 py-0.5 text-[11px] font-semibold cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                    : 'bg-[#fbf6ee] border border-[#b8924a]/40 text-[#2a1210] hover:bg-[#efe0cf]'
+                    ? 'bg-[#e7bd64] text-[#0e0904]'
+                    : 'bg-[#1d1712] border border-[#a56e36]/40 text-[#f5f4f7] hover:bg-[#282420]'
                 }`}
               >
                 {f.classCode}: {formatINR(f.totalFare)}
@@ -135,7 +135,7 @@ export const LiveTrainDetailsPanel: React.FC<LiveTrainDetailsPanelProps> = ({
 
       {details.availability.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#6e5a52] mr-1">
+          <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#a9a29a] mr-1">
             {details.queriedClass} Seats
             {details.queriedDateNote ? ` (${details.queriedDateNote})` : ''}:
           </span>
@@ -144,8 +144,8 @@ export const LiveTrainDetailsPanel: React.FC<LiveTrainDetailsPanelProps> = ({
               key={a.date}
               className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${
                 a.type === 'AVAILABLE'
-                  ? 'bg-[#DCFCE7] text-[#15803D]'
-                  : 'bg-[#F8E8CD] text-[#7a1c1a]'
+                  ? 'bg-[#12261a] text-[#4ade80]'
+                  : 'bg-[#F8E8CD] text-[#e7bd64]'
               }`}
             >
               {a.date.slice(5)}: {a.status}

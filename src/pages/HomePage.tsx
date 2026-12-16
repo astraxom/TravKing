@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { HeroSearchSection } from '../components/home/HeroSearchSection';
 import { DestinationCard } from '../components/cards/DestinationCard';
-import { HotelCard } from '../components/cards/HotelCard';
 import { useTravking } from '../context/TravkingContext';
 import { DESTINATIONS } from '../data/destinations';
 import {
@@ -25,11 +24,10 @@ import {
   TRIP_CATEGORIES,
   VERIFIED_LOCAL_GUIDES,
 } from '../data/transportAndExtras';
-import { travelService } from '../services/travelService';
 import { formatINR } from '../utils/geoAndFormat';
 
 export const HomePage: React.FC = () => {
-  const { recentlyViewedIds, plannerDraft, showToast } = useTravking();
+  const { recentlyViewedIds, showToast } = useTravking();
   const [regionFilter, setRegionFilter] = useState<string>('All');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
@@ -46,23 +44,6 @@ export const HomePage: React.FC = () => {
     return DESTINATIONS.filter((d) => d.region === regionFilter);
   }, [regionFilter]);
 
-  const featuredHotelScores = useMemo(() => {
-    const destId = plannerDraft.destinationId || 'mysore';
-    const topFromActive = travelService.getRecommendedHotels(
-      destId,
-      plannerDraft.selectedAttractionIds
-    );
-    const otherHotels = travelService
-      .getAllHotels()
-      .filter((h) => h.destinationId !== destId)
-      .slice(0, 2)
-      .map((h) => {
-        const scores = travelService.getRecommendedHotels(h.destinationId, []);
-        return scores.find((s) => s.hotel.id === h.id)!;
-      });
-    return [...topFromActive.slice(0, 1), ...otherHotels].slice(0, 3);
-  }, [plannerDraft.destinationId, plannerDraft.selectedAttractionIds]);
-
   const handleCopyOffer = (code: string) => {
     navigator.clipboard?.writeText(code).catch(() => {});
     setCopiedCode(code);
@@ -71,44 +52,45 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <main className="bg-[#f3e3d6]">
-      {/* Band 1: Travking Lacquer-Red & Cream Scenic Hero */}
+    <main className="bg-[#0e0904]">
+      {/* Band 1: Energy Fibres Obsidian & Glowing Gold Hero */}
       <HeroSearchSection />
 
       {/* Band 2: Clean 4-Step Trip Studio Progression */}
-      <section className="bg-[#f7f2e9] py-10 border-b border-[#b8924a]/30">
+      <section className="bg-[#151210] py-10 border-b border-[#a56e36]/25">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#a8823c]">
-                How Travking Works · Your Journey, Your Rules
+              <span className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.2em] text-[#e7bd64]">
+                <span className="h-3 w-3 rounded-full border-2 border-[#e7bd64]" />
+                <span>How Travking Works · Your Journey, Your Rules</span>
               </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210] mt-0.5">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#f5f4f7] mt-1">
                 Plan your complete trip step by step
               </h2>
             </div>
             <Link
               to="/trip-planner/step-1"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#7a1c1a] px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#f7f2e9] hover:bg-[#5e1412] transition-colors self-start"
+              className="inline-flex items-center gap-2 rounded-xl bg-linear-to-r from-[#f4d898] to-[#c8913f] px-5 py-2.5 text-xs sm:text-sm font-bold text-[#0e0904] hover:brightness-105 transition-all self-start shadow-[0_0_18px_rgba(231,189,100,0.2)]"
             >
               <span>Start Step 1: Pick From &amp; To</span>
-              <ArrowRight className="h-4 w-4 text-[#e0b860]" />
+              <ArrowRight className="h-4 w-4 text-[#0e0904]" />
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Link
               to="/trip-planner/step-1"
-              className="stone-panel group rounded-2xl p-5 space-y-2 hover:border-[#7a1c1a] hover:shadow-md transition-all"
+              className="stone-panel group rounded-2xl p-5 space-y-2 hover:border-[#e7bd64] hover:shadow-[0_0_24px_rgba(231,189,100,0.12)] transition-all"
             >
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#efe0cf] px-2.5 py-0.5 text-[11px] font-bold text-[#7a1c1a]">
-                <span className="h-2 w-2 rounded-full bg-[#7a1c1a]" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#282420] border border-[#a56e36]/45 px-2.5 py-0.5 text-[11px] font-bold text-[#f7e6c4]">
+                <span className="h-2 w-2 rounded-full bg-[#e7bd64]" />
                 <span>Step 01</span>
               </div>
-              <h3 className="font-display text-base font-bold text-[#2a1210] group-hover:text-[#7a1c1a]">
+              <h3 className="font-display text-base font-bold text-[#f5f4f7] group-hover:text-[#e7bd64]">
                 From / To &amp; Train or Bus
               </h3>
-              <p className="text-xs text-[#6e5a52] leading-relaxed">
+              <p className="text-xs text-[#f5f4f7]/62 leading-relaxed">
                 Pick your route and choose from live Indian Railways trains or
                 buses.
               </p>
@@ -116,32 +98,32 @@ export const HomePage: React.FC = () => {
 
             <Link
               to="/trip-planner/step-2"
-              className="stone-panel group rounded-2xl p-5 space-y-2 hover:border-[#7a1c1a] hover:shadow-md transition-all"
+              className="stone-panel group rounded-2xl p-5 space-y-2 hover:border-[#e7bd64] hover:shadow-[0_0_24px_rgba(231,189,100,0.12)] transition-all"
             >
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#fde8e6] px-2.5 py-0.5 text-[11px] font-bold text-[#c7483b]">
-                <span className="h-2 w-2 rounded-full bg-[#c7483b]" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#282420] border border-[#a56e36]/45 px-2.5 py-0.5 text-[11px] font-bold text-[#e7bd64]">
+                <span className="h-2 w-2 rounded-full bg-[#c8913f]" />
                 <span>Step 02</span>
               </div>
-              <h3 className="font-display text-base font-bold text-[#2a1210] group-hover:text-[#7a1c1a]">
+              <h3 className="font-display text-base font-bold text-[#f5f4f7] group-hover:text-[#e7bd64]">
                 Pick Attractions (Free / Paid)
               </h3>
-              <p className="text-xs text-[#6e5a52] leading-relaxed">
+              <p className="text-xs text-[#f5f4f7]/62 leading-relaxed">
                 Select spots with entry ticket fees shown clearly in brackets.
               </p>
             </Link>
 
             <Link
               to="/trip-planner/step-3"
-              className="stone-panel group rounded-2xl p-5 space-y-2 hover:border-[#7a1c1a] hover:shadow-md transition-all"
+              className="stone-panel group rounded-2xl p-5 space-y-2 hover:border-[#e7bd64] hover:shadow-[0_0_24px_rgba(231,189,100,0.12)] transition-all"
             >
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#f5e7c9] px-2.5 py-0.5 text-[11px] font-bold text-[#8a651d]">
-                <span className="h-2 w-2 rounded-full bg-[#b8924a]" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#282420] border border-[#e7bd64]/45 px-2.5 py-0.5 text-[11px] font-bold text-[#f7e6c4]">
+                <span className="h-2 w-2 rounded-full bg-[#f7e6c4]" />
                 <span>Step 03</span>
               </div>
-              <h3 className="font-display text-base font-bold text-[#2a1210] group-hover:text-[#7a1c1a]">
+              <h3 className="font-display text-base font-bold text-[#f5f4f7] group-hover:text-[#e7bd64]">
                 Central Hotel Suggestions
               </h3>
-              <p className="text-xs text-[#6e5a52] leading-relaxed">
+              <p className="text-xs text-[#f5f4f7]/62 leading-relaxed">
                 Hotels ranked closest to your chosen attractions with exact km
                 distances.
               </p>
@@ -149,16 +131,16 @@ export const HomePage: React.FC = () => {
 
             <Link
               to="/trip-planner/step-4"
-              className="stone-panel group rounded-2xl p-5 space-y-2 hover:border-[#7a1c1a] hover:shadow-md transition-all"
+              className="stone-panel group rounded-2xl p-5 space-y-2 hover:border-[#e7bd64] hover:shadow-[0_0_24px_rgba(231,189,100,0.12)] transition-all"
             >
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
-                <span className="h-2 w-2 rounded-full bg-[#15803D]" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#132619] border border-[#22c55e]/35 px-2.5 py-0.5 text-[11px] font-bold text-[#4ade80]">
+                <span className="h-2 w-2 rounded-full bg-[#4ade80]" />
                 <span>Step 04</span>
               </div>
-              <h3 className="font-display text-base font-bold text-[#2a1210] group-hover:text-[#7a1c1a]">
+              <h3 className="font-display text-base font-bold text-[#f5f4f7] group-hover:text-[#e7bd64]">
                 Complete Trip Guide
               </h3>
-              <p className="text-xs text-[#6e5a52] leading-relaxed">
+              <p className="text-xs text-[#f5f4f7]/62 leading-relaxed">
                 Simple day-wise schedule, nearby food &amp; local transit tips.
               </p>
             </Link>
@@ -167,13 +149,13 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Band 3: Explore Destinations Gallery */}
-      <section className="bg-[#f3e3d6] py-12 lg:py-16 border-b border-[#b8924a]/30">
+      <section className="bg-[#0e0904] py-12 lg:py-16 border-b border-[#a56e36]/25">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-7">
           {recentlyViewedDestinations.length > 0 && (
             <div className="cream-card rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2">
-                <History className="h-4 w-4 text-[#7a1c1a]" />
-                <span className="text-xs font-bold text-[#2a1210]">
+                <History className="h-4 w-4 text-[#e7bd64]" />
+                <span className="text-xs font-bold text-[#f5f4f7]">
                   Recently Viewed
                 </span>
               </div>
@@ -182,7 +164,7 @@ export const HomePage: React.FC = () => {
                   <Link
                     key={dest.id}
                     to={`/destinations/${dest.slug}`}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 px-2.5 py-1 text-xs font-medium text-[#2a1210] hover:border-[#7a1c1a] hover:text-[#7a1c1a]"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#1d1712] border border-[#a56e36]/40 px-2.5 py-1 text-xs font-medium text-[#f5f4f7] hover:border-[#e7bd64] hover:text-[#f7e6c4]"
                   >
                     <img
                       src={dest.image}
@@ -198,10 +180,10 @@ export const HomePage: React.FC = () => {
 
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#a8823c]">
+              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#e7bd64]">
                 Explore India
               </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#f5f4f7]">
                 Popular Destinations
               </h2>
             </div>
@@ -215,8 +197,8 @@ export const HomePage: React.FC = () => {
                     onClick={() => setRegionFilter(region)}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                       regionFilter === region
-                        ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                        : 'bg-[#f7f2e9] border border-[#b8924a]/35 text-[#6e5a52] hover:border-[#7a1c1a] hover:text-[#7a1c1a]'
+                        ? 'bg-[#e7bd64] text-[#0e0904] font-bold'
+                        : 'bg-[#151210] border border-[#a56e36]/40 text-[#f5f4f7]/70 hover:border-[#e7bd64] hover:text-[#f7e6c4]'
                     }`}
                   >
                     {region}
@@ -235,22 +217,22 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Band 4: Special Trip Categories + Featured Central Stays */}
-      <section className="bg-[#f7f2e9] py-12 lg:py-16 border-b border-[#b8924a]/30">
+      <section className="bg-[#151210] py-12 lg:py-16 border-b border-[#a56e36]/25">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-12">
           {/* Categories */}
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#a8823c]">
+                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#e7bd64]">
                   Curated Travel Styles
                 </span>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#f5f4f7]">
                   Solo, Family &amp; Devotional Trips
                 </h2>
               </div>
               <Link
                 to="/destinations"
-                className="text-xs sm:text-sm font-semibold text-[#7a1c1a] hover:underline"
+                className="text-xs sm:text-sm font-semibold text-[#e7bd64] hover:text-[#f7e6c4] hover:underline"
               >
                 Browse All Destinations →
               </Link>
@@ -263,23 +245,23 @@ export const HomePage: React.FC = () => {
                   <Link
                     key={cat.id}
                     to={`/trips/${cat.id}`}
-                    className="group relative overflow-hidden rounded-2xl border border-[#b8924a]/35 bg-[#140b09] aspect-[16/10] flex flex-col justify-end p-5 text-[#f7f2e9]"
+                    className="group relative overflow-hidden rounded-2xl border border-[#a56e36]/45 bg-[#0e0904] aspect-[16/10] flex flex-col justify-end p-5 text-[#f5f4f7]"
                   >
                     <img
                       src={cat.image}
                       alt={cat.title}
                       loading="lazy"
-                      className="absolute inset-0 h-full w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-105"
+                      className="absolute inset-0 h-full w-full object-cover opacity-75 transition-transform duration-500 group-hover:scale-105"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#140b09]/90 via-[#7a1c1a]/25 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0e0904]/95 via-[#0e0904]/45 to-transparent" />
                     <div className="relative space-y-1.5">
-                      <span className="inline-block rounded-full bg-[#f7f2e9]/95 px-2.5 py-0.5 text-[10.5px] font-bold uppercase text-[#7a1c1a]">
+                      <span className="inline-block rounded-full bg-[#282420]/90 border border-[#e7bd64]/45 px-2.5 py-0.5 text-[10.5px] font-bold uppercase text-[#e7bd64]">
                         {cat.id}
                       </span>
                       <h3 className="font-display text-xl font-bold hero-text-shadow">
                         {cat.title}
                       </h3>
-                      <p className="text-xs text-[#f7f2e9]/90 line-clamp-1">
+                      <p className="text-xs text-[#f5f4f7]/75 line-clamp-1">
                         {cat.subtitle}
                       </p>
                     </div>
@@ -288,83 +270,40 @@ export const HomePage: React.FC = () => {
               })}
             </div>
           </div>
-
-          {/* Central Hotels Preview */}
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#15803D]">
-                  Proximity-Ranked Stays
-                </span>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
-                  Centrally Located Hotels
-                </h2>
-              </div>
-              <Link
-                to="/hotels"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#efe0cf] border border-[#b8924a]/45 px-4 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#e5d0b8]"
-              >
-                <span>Filter All Stays</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {featuredHotelScores.map((score) => {
-                const dest = DESTINATIONS.find(
-                  (d) => d.id === score.hotel.destinationId
-                );
-                return (
-                  <HotelCard
-                    key={score.hotel.id}
-                    hotel={score.hotel}
-                    avgDistanceKm={score.avgDistanceKm}
-                    nearestAttractionLabel={
-                      score.nearestAttraction
-                        ? `${score.nearestAttraction.name} (${score.nearestAttraction.distanceKm} km)`
-                        : undefined
-                    }
-                    connectivityLabel={score.connectivityRating}
-                    destinationName={dest?.name}
-                  />
-                );
-              })}
-            </div>
-          </div>
         </div>
       </section>
 
       {/* Band 5: Offers, Guides, Reviews & Final CTA */}
-      <section className="bg-[#f3e3d6] py-12 lg:py-16">
+      <section className="bg-[#0e0904] py-12 lg:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {/* Col 1: Offers */}
             <div className="cream-card rounded-2xl p-5 space-y-3.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#7a1c1a] flex items-center gap-1.5">
-                <Tag className="h-3.5 w-3.5 text-[#c7483b]" />
+              <div className="text-xs font-bold uppercase tracking-wider text-[#e7bd64] flex items-center gap-1.5">
+                <Tag className="h-3.5 w-3.5 text-[#e7bd64]" />
                 <span>Travel Offers (Sample)</span>
               </div>
               <div className="space-y-2.5">
                 {TRAVEL_OFFERS.map((offer) => (
                   <div
                     key={offer.id}
-                    className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 p-3 flex items-center justify-between gap-2"
+                    className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 p-3 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[#2a1210] truncate">
+                      <div className="text-xs font-semibold text-[#f5f4f7] truncate">
                         {offer.title}
                       </div>
-                      <div className="text-[11px] font-bold text-[#c7483b] mt-0.5">
+                      <div className="text-[11px] font-bold text-[#e7bd64] mt-0.5">
                         {offer.code}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleCopyOffer(offer.code)}
-                      className="rounded-lg bg-[#f7f2e9] border border-[#b8924a]/45 px-2.5 py-1.5 text-[11px] font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer shrink-0"
+                      className="rounded-lg bg-[#282420] border border-[#a56e36]/45 px-2.5 py-1.5 text-[11px] font-semibold text-[#f7e6c4] hover:border-[#e7bd64] cursor-pointer shrink-0"
                     >
                       {copiedCode === offer.code ? (
-                        <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                        <Check className="h-3.5 w-3.5 text-[#4ade80]" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
@@ -376,8 +315,8 @@ export const HomePage: React.FC = () => {
 
             {/* Col 2: Verified Local Guides */}
             <div className="cream-card rounded-2xl p-5 space-y-3.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#7a1c1a] flex items-center gap-1.5">
-                <BadgeCheck className="h-3.5 w-3.5 text-[#15803D]" />
+              <div className="text-xs font-bold uppercase tracking-wider text-[#e7bd64] flex items-center gap-1.5">
+                <BadgeCheck className="h-3.5 w-3.5 text-[#4ade80]" />
                 <span>Verified Local Guides</span>
               </div>
               <div className="space-y-2.5">
@@ -388,21 +327,21 @@ export const HomePage: React.FC = () => {
                   return (
                     <div
                       key={guide.id}
-                      className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 p-3 flex items-center justify-between gap-2"
+                      className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 p-3 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#2a1210] flex items-center gap-1">
+                        <div className="text-xs font-semibold text-[#f5f4f7] flex items-center gap-1">
                           <span className="truncate">{guide.name}</span>
-                          <BadgeCheck className="h-3.5 w-3.5 text-[#c7483b] shrink-0" />
+                          <BadgeCheck className="h-3.5 w-3.5 text-[#e7bd64] shrink-0" />
                         </div>
-                        <div className="text-[11px] text-[#6e5a52] flex items-center gap-1 truncate">
-                          <MapPin className="h-3 w-3 text-[#a8823c] shrink-0" />
+                        <div className="text-[11px] text-[#f5f4f7]/62 flex items-center gap-1 truncate">
+                          <MapPin className="h-3 w-3 text-[#a56e36] shrink-0" />
                           <span>
                             {dest?.name} · {guide.languages.slice(0, 2).join(', ')}
                           </span>
                         </div>
                       </div>
-                      <span className="text-xs font-bold text-[#7a1c1a] shrink-0">
+                      <span className="text-xs font-bold text-[#f7e6c4] shrink-0">
                         {formatINR(guide.dailyRateINR)}/d
                       </span>
                     </div>
@@ -413,24 +352,24 @@ export const HomePage: React.FC = () => {
 
             {/* Col 3: Traveller Reviews */}
             <div className="cream-card rounded-2xl p-5 space-y-3.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#7a1c1a] flex items-center gap-1.5">
-                <Quote className="h-3.5 w-3.5 text-[#c7483b]" />
+              <div className="text-xs font-bold uppercase tracking-wider text-[#e7bd64] flex items-center gap-1.5">
+                <Quote className="h-3.5 w-3.5 text-[#e7bd64]" />
                 <span>Traveller Reviews</span>
               </div>
               <div className="space-y-2.5">
                 {CUSTOMER_TESTIMONIALS.slice(0, 2).map((rev) => (
                   <div
                     key={rev.id}
-                    className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 p-3 space-y-1.5"
+                    className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 p-3 space-y-1.5"
                   >
-                    <p className="text-xs text-[#2a1210] line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-[#f5f4f7]/90 line-clamp-2 leading-relaxed">
                       “{rev.quote}”
                     </p>
-                    <div className="flex items-center justify-between text-[11px] text-[#6e5a52]">
-                      <span className="font-semibold text-[#2a1210]">
+                    <div className="flex items-center justify-between text-[11px] text-[#f5f4f7]/62">
+                      <span className="font-semibold text-[#f5f4f7]">
                         {rev.name}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-[#15803D] font-semibold">
+                      <span className="inline-flex items-center gap-0.5 text-[#4ade80] font-semibold">
                         <Star className="h-3 w-3 fill-current" />
                         {rev.rating}.0 · Saved {rev.savedPercent}%
                       </span>
@@ -441,30 +380,31 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Crisp Lacquer-Red CTA Banner */}
-          <div className="rounded-2xl bg-[#7a1c1a] p-6 sm:p-8 text-[#f7f2e9] border border-[#e0b860]/35 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-md">
-            <div className="space-y-1.5 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#e0b860]">
-                <Sparkles className="h-3.5 w-3.5 text-[#e0b860]" />
+          {/* Energy Fibres Obsidian-Gold CTA Card */}
+          <div className="relative overflow-hidden rounded-2xl bg-[#151210] p-6 sm:p-8 text-[#f5f4f7] border border-[#e7bd64]/45 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-[0_14px_40px_rgba(0,0,0,0.6)]">
+            <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(231,189,100,0.18)_0%,transparent_70%)]" />
+            <div className="relative space-y-1.5 max-w-2xl">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#e7bd64]">
+                <Sparkles className="h-3.5 w-3.5 text-[#f7e6c4]" />
                 <span>Your Journey, Your Rules</span>
               </div>
-              <h3 className="font-display text-2xl font-bold">
+              <h3 className="font-display text-2xl font-bold text-[#f5f4f7]">
                 Ready to plan your custom budget journey?
               </h3>
             </div>
-            <div className="flex flex-wrap gap-3 shrink-0">
+            <div className="relative flex flex-wrap gap-3 shrink-0">
               <Link
                 to="/trip-planner/step-1"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#f7f2e9] px-5 py-3 text-xs sm:text-sm font-bold text-[#7a1c1a] hover:bg-[#e0b860] hover:text-[#140b09] transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl bg-linear-to-r from-[#f4d898] to-[#c8913f] px-5 py-3 text-xs sm:text-sm font-bold text-[#0e0904] hover:brightness-105 transition-all"
               >
-                <Compass className="h-4 w-4" />
+                <Compass className="h-4 w-4 text-[#0e0904]" />
                 <span>Launch Trip Studio</span>
               </Link>
               <Link
                 to="/support"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#e0b860]/45 bg-[#140b09]/25 px-4 py-3 text-xs sm:text-sm font-semibold text-[#f7f2e9] hover:bg-[#140b09]/45 transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#a56e36]/55 bg-[#282420]/90 px-4 py-3 text-xs sm:text-sm font-semibold text-[#f5f4f7] hover:border-[#e7bd64] hover:text-[#f7e6c4] transition-colors"
               >
-                <Users className="h-4 w-4 text-[#e0b860]" />
+                <Users className="h-4 w-4 text-[#e7bd64]" />
                 <span>Travel Support</span>
               </Link>
             </div>

@@ -8,7 +8,6 @@ import {
   Bus,
   Check,
   CloudSun,
-  Compass,
   ExternalLink,
   Hotel as HotelIcon,
   Loader2,
@@ -29,6 +28,7 @@ import {
   GoogleCityAutocompleteInput,
 } from '../common/GoogleCityAutocompleteInput';
 import {
+  fetchBudgetDiningAndTransitFromGoogleReviews,
   fetchGoogleDestinationAttractions,
   getGooglePlaceDetails,
   matchCuratedDestination,
@@ -56,6 +56,8 @@ import {
   Hotel,
   ItineraryItem,
   LiveHotelOffer,
+  LocalTransportOption,
+  ReviewBasedBudgetIntel,
   TransportRoute,
 } from '../../types/travel';
 import { FinalTicketAndBillsSection } from './FinalTicketAndBillsSection';
@@ -125,15 +127,22 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
   const [visibleHotelLimit, setVisibleHotelLimit] = useState(12);
   const [liveSupplierOffers, setLiveSupplierOffers] = useState<LiveHotelOffer[]>([]);
 
-  // Step 2: Attraction Price Filter + Google Places Attractions
+  // Step 2: Attraction Price Filter + Category Filter + Google Places Attractions
   const [priceFilter, setPriceFilter] = useState<'all' | 'free' | 'paid'>('all');
+  const [attractionCategoryFilter, setAttractionCategoryFilter] = useState<
+    'all' | 'Heritage' | 'Spiritual' | 'Nature' | 'Market' | 'Adventure'
+  >('all');
+  const [visibleAttractionLimit, setVisibleAttractionLimit] = useState(24);
   const [googleAttractions, setGoogleAttractions] = useState<Attraction[]>([]);
   const [loadingGoogleAttractions, setLoadingGoogleAttractions] = useState(false);
   const [attractionSearchQuery, setAttractionSearchQuery] = useState('');
 
-  // Step 3 & 4: Google Hotels, OSM hotels, Weather & Custom Stop Input
+  // Step 3 & 4: Google Hotels, OSM hotels, Google Reviews Food/Transit Intel, Weather & Custom Stop Input
   const [googleHotels, setGoogleHotels] = useState<Hotel[]>([]);
   const [osmHotels, setOsmHotels] = useState<LiveOsmHotel[]>([]);
+  const [budgetIntel, setBudgetIntel] = useState<ReviewBasedBudgetIntel | null>(
+    null
+  );
   const [weatherDays, setWeatherDays] = useState<LiveWeatherDay[]>([]);
   const [customStopDay, setCustomStopDay] = useState(1);
   const [customStopSlot, setCustomStopSlot] =
@@ -240,6 +249,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
   useEffect(() => {
     let cancelled = false;
     setLoadingGoogleAttractions(true);
+    setVisibleAttractionLimit(24);
     Promise.all([
       fetchLiveWeather(destination.coordinates),
       fetchLiveOsmHotels(destination.coordinates),
@@ -251,7 +261,11 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
         checkOut: plannerDraft.endDate,
         guests: plannerDraft.travellers,
       }),
-    ]).then(([weather, hotels, gAttrs, hotelSearchResult]) => {
+      fetchBudgetDiningAndTransitFromGoogleReviews(
+        destination.name,
+        destination.id
+      ),
+    ]).then(([weather, hotels, gAttrs, hotelSearchResult, reviewIntel]) => {
       if (cancelled) return;
       const gHotels = hotelSearchResult.mergedHotels;
       setWeatherDays(weather);
@@ -259,6 +273,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
       setGoogleAttractions(gAttrs);
       setGoogleHotels(gHotels);
       setLiveSupplierOffers(hotelSearchResult.liveOffers);
+      setBudgetIntel(reviewIntel);
       setVisibleHotelLimit(12);
       setLoadingGoogleAttractions(false);
 
@@ -419,14 +434,19 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
   }, [destination.id, googleAttractions, plannerDraft.customAttractions]);
 
   const visibleAttractions = useMemo(() => {
-    if (priceFilter === 'free') {
-      return attractions.filter((a) => a.entryFeeINR === 0);
-    }
-    if (priceFilter === 'paid') {
-      return attractions.filter((a) => a.entryFeeINR > 0);
-    }
-    return attractions;
-  }, [attractions, priceFilter]);
+    return attractions.filter((a) => {
+      if (priceFilter === 'free' && a.entryFeeINR !== 0) return false;
+      if (priceFilter === 'paid' && a.entryFeeINR <= 0) return false;
+      if (attractionCategoryFilter === 'all') return true;
+      if (attractionCategoryFilter === 'Nature') {
+        return a.category === 'Nature' || a.category === 'Viewpoint' || a.category === 'Beach';
+      }
+      if (attractionCategoryFilter === 'Market') {
+        return a.category === 'Market' || a.category === 'Local Culture';
+      }
+      return a.category === attractionCategoryFilter;
+    });
+  }, [attractions, priceFilter, attractionCategoryFilter]);
 
   const selectedAttractions = useMemo(
     () =>
@@ -620,10 +640,45 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
     [destination.id, plannerDraft.selectedAttractionIds, attractions]
   );
 
-  const localTransports = useMemo(
-    () => travelService.getLocalTransportByDestination(destination.id),
-    [destination.id]
-  );
+  const localTransports = useMemo(() => {
+    const base = travelService.getLocalTransportByDestination(destination.id);
+    if (!budgetIntel) return base;
+
+    const paxCount = Math.max(1, plannerDraft.travellers);
+    const busOption: LocalTransportOption = {
+      id: `lt-review-bus-${destination.id}`,
+      destinationId: destination.id,
+      mode: `City Bus & Local Shuttle (~${formatINR(
+        budgetIntel.cityBusDailyINR
+      )}/pax/day)`,
+      description: budgetIntel.localTransitSummary,
+      estimatedDailyCostINR: budgetIntel.cityBusDailyINR * paxCount,
+      idealFor: 'Lowest-cost daily sightseeing loop by city bus',
+      bookingTip: `Google Maps transit reviews: ~${formatINR(
+        budgetIntel.cityBusDailyINR
+      )} per person per day (${paxCount} pax = ${formatINR(
+        budgetIntel.cityBusDailyINR * paxCount
+      )}/day).`,
+      dataSource: budgetIntel.source === 'google_reviews' ? 'live_api' : 'sample',
+    };
+
+    const autoOption: LocalTransportOption = {
+      id: `lt-review-auto-${destination.id}`,
+      destinationId: destination.id,
+      mode: `City Auto-Rickshaw / Shared Auto (~${formatINR(
+        budgetIntel.autoDailyINR
+      )}/day)`,
+      description: budgetIntel.localTransitSummary,
+      estimatedDailyCostINR: budgetIntel.autoDailyINR,
+      idealFor: 'Quick door-to-door hops between central hotels & sights',
+      bookingTip: `Based on Google Maps transit reviews (~${formatINR(
+        budgetIntel.autoDailyINR
+      )}/day shared auto hops).`,
+      dataSource: budgetIntel.source === 'google_reviews' ? 'live_api' : 'sample',
+    };
+
+    return [busOption, autoOption, ...base];
+  }, [destination.id, budgetIntel, plannerDraft.travellers]);
 
   const selectedLocalTransport = useMemo(
     () =>
@@ -921,7 +976,22 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
 
   const localTransitCost =
     (selectedLocalTransport?.estimatedDailyCostINR || 0) * totalDays;
-  const mealsCost = Math.round(totalDays * 500 * plannerDraft.travellers);
+
+  const dailyBreakfastPerPaxINR = budgetIntel?.breakfastPerPersonINR ?? 90;
+  const dailyLunchPerPaxINR = budgetIntel?.lunchPerPersonINR ?? 210;
+  const dailyDinnerPerPaxINR = budgetIntel?.dinnerPerPersonINR ?? 240;
+  const dailyLunchPlusDinnerPerPaxINR = Math.min(
+    500,
+    dailyLunchPerPaxINR + dailyDinnerPerPaxINR
+  );
+
+  const breakfastCostINR = Math.round(
+    totalDays * dailyBreakfastPerPaxINR * plannerDraft.travellers
+  );
+  const lunchDinnerCostINR = Math.round(
+    totalDays * dailyLunchPlusDinnerPerPaxINR * plannerDraft.travellers
+  );
+  const mealsCost = breakfastCostINR + lunchDinnerCostINR;
 
   const baseSubtotalINR =
     transportCost +
@@ -948,6 +1018,13 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
     attractionEntryINR: activeAttractionCostINR,
     localTransitINR: localTransitCost,
     mealsINR: mealsCost,
+    breakfastINR: breakfastCostINR,
+    lunchDinnerINR: lunchDinnerCostINR,
+    dailyBreakfastPerPaxINR,
+    dailyLunchPerPaxINR,
+    dailyDinnerPerPaxINR,
+    dailyLunchPlusDinnerPerPaxINR,
+    mealIntelSource: budgetIntel?.source || 'city_baseline',
     customStopsINR: customStopsCostINR,
     baseSubtotalINR,
     totalTaxesAndFeesINR,
@@ -997,12 +1074,12 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
   };
 
   return (
-    <section className="py-8 sm:py-10 bg-[#f3e3d6]">
+    <section className="py-8 sm:py-10 bg-[#0e0904]">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 space-y-6">
         {/* Clean Single-Line 4-Page Progress Bar */}
         <nav
           aria-label="Trip planning steps"
-          className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm border-b border-[#b8924a]/35 pb-4"
+          className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm border-b border-[#a56e36]/35 pb-4"
         >
           {[
             { num: 1 as const, label: '1. From/To & Transport' },
@@ -1019,15 +1096,15 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   onClick={() => goToStep(s.num)}
                   className={`font-medium cursor-pointer transition-colors ${
                     active
-                      ? 'text-[#7a1c1a] font-bold underline decoration-[#7a1c1a] decoration-2 underline-offset-8'
+                      ? 'text-[#e7bd64] font-bold underline decoration-[#e7bd64] decoration-2 underline-offset-8'
                       : passed
-                      ? 'text-[#15803D] font-semibold'
-                      : 'text-[#6e5a52] hover:text-[#7a1c1a]'
+                      ? 'text-[#4ade80] font-semibold'
+                      : 'text-[#a9a29a] hover:text-[#e7bd64]'
                   }`}
                 >
                   {s.label}
                 </button>
-                {idx < 3 && <span className="text-[#a8823c]">→</span>}
+                {idx < 3 && <span className="text-[#e7bd64]">→</span>}
               </React.Fragment>
             );
           })}
@@ -1052,7 +1129,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
         />
 
         {validationMsg && (
-          <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs sm:text-sm font-medium text-rose-700">
+          <div className="flex items-center gap-2 rounded-xl bg-[#f5f4f7]/90 border border-rose-500/40 px-4 py-3 text-xs sm:text-sm font-medium text-rose-300">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{validationMsg}</span>
           </div>
@@ -1064,10 +1141,10 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
         {step === 1 && (
           <div className="space-y-6">
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#f5f4f7]">
                 Where are you travelling?
               </h1>
-              <p className="text-sm text-[#6e5a52] mt-1">
+              <p className="text-sm text-[#a9a29a] mt-1">
                 Enter your starting city and destination to see trains and buses.
               </p>
             </div>
@@ -1098,7 +1175,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
               />
 
               <div>
-                <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+                <label className="block text-xs font-semibold text-[#a9a29a] mb-1">
                   Start Date
                 </label>
                 <input
@@ -1110,12 +1187,12 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                       customItinerary: null,
                     })
                   }
-                  className="stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                  className="stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+                <label className="block text-xs font-semibold text-[#a9a29a] mb-1">
                   Return Date
                 </label>
                 <input
@@ -1127,12 +1204,12 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                       customItinerary: null,
                     })
                   }
-                  className="stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                  className="stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#6e5a52] mb-1">
+                <label className="block text-xs font-semibold text-[#a9a29a] mb-1">
                   Travellers
                 </label>
                 <select
@@ -1140,7 +1217,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   onChange={(e) =>
                     updatePlannerDraft({ travellers: Number(e.target.value) })
                   }
-                  className="stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                  className="stone-panel w-full rounded-xl px-3 py-2 text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
                 >
                   {[1, 2, 3, 4, 5, 6].map((n) => (
                     <option key={n} value={n}>
@@ -1152,18 +1229,18 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
             </div>
 
             {/* Trip Type Switcher: Round-Trip (Separate Onward & Return Modes) vs One-Way */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#b8924a]/35 bg-[#fbf6ee] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#a56e36]/35 bg-[#1d1712] px-4 py-3">
               <div>
-                <div className="text-xs font-bold text-[#2a1210]">
+                <div className="text-xs font-bold text-[#f5f4f7]">
                   Journey Type &amp; Transport Modes
                 </div>
-                <p className="text-[11px] text-[#6e5a52]">
+                <p className="text-[11px] text-[#a9a29a]">
                   {includeReturnTransport
                     ? 'Round-Trip: choose independent Train or Bus modes for Onward and Return journeys.'
                     : 'One-Way: select transport for your departure journey only.'}
                 </p>
               </div>
-              <div className="inline-flex rounded-xl bg-[#f3e3d6] border border-[#b8924a]/35 p-1 gap-1">
+              <div className="inline-flex rounded-xl bg-[#0e0904] border border-[#a56e36]/35 p-1 gap-1">
                 <button
                   type="button"
                   onClick={() =>
@@ -1174,8 +1251,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   }
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                     includeReturnTransport
-                      ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                      : 'text-[#2a1210] hover:bg-[#efe0cf]'
+                      ? 'bg-[#e7bd64] text-[#0e0904]'
+                      : 'text-[#f5f4f7] hover:bg-[#282420]'
                   }`}
                 >
                   Round-Trip
@@ -1190,8 +1267,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   }
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                     !includeReturnTransport
-                      ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                      : 'text-[#2a1210] hover:bg-[#efe0cf]'
+                      ? 'bg-[#e7bd64] text-[#0e0904]'
+                      : 'text-[#f5f4f7] hover:bg-[#282420]'
                   }`}
                 >
                   One-Way
@@ -1279,10 +1356,10 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
               <button
                 type="button"
                 onClick={() => goToStep(2)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#7a1c1a] px-6 py-3 text-sm font-semibold text-[#f7f2e9] hover:bg-[#5e1412] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#e7bd64] px-6 py-3 text-sm font-semibold text-[#0e0904] hover:bg-[#f7e6c4] transition-colors cursor-pointer"
               >
                 <span>Next: Choose Tourist Attractions</span>
-                <ArrowRight className="h-4 w-4 text-[#e0b860]" />
+                <ArrowRight className="h-4 w-4 text-[#0e0904]" />
               </button>
             </div>
           </div>
@@ -1295,10 +1372,10 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#f5f4f7]">
                   Pick places to visit in {destination.name}
                 </h1>
-                <p className="text-sm text-[#6e5a52] mt-1">
+                <p className="text-sm text-[#a9a29a] mt-1">
                   Powered by Travking &amp; Google Maps Places · Ticket cost is shown in brackets next to each place.
                 </p>
               </div>
@@ -1317,8 +1394,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                     onClick={() => setPriceFilter(tab.id)}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                       priceFilter === tab.id
-                        ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                        : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#6e5a52] hover:border-[#7a1c1a]'
+                        ? 'bg-[#e7bd64] text-[#0e0904]'
+                        : 'bg-[#151210] border border-[#a56e36]/40 text-[#a9a29a] hover:border-[#e7bd64]'
                     }`}
                   >
                     {tab.label}
@@ -1337,64 +1414,106 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 className="flex flex-col sm:flex-row gap-2"
               >
                 <div className="relative flex-1">
-                  <MapPin className="h-4 w-4 text-[#7a1c1a] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <MapPin className="h-4 w-4 text-[#e7bd64] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={attractionSearchQuery}
                     onChange={(e) => setAttractionSearchQuery(e.target.value)}
                     placeholder={`Search specific attractions in ${destination.name} via Google Maps (e.g., temples, waterfalls, markets)...`}
-                    className="stone-panel w-full rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                    className="stone-panel w-full rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={loadingGoogleAttractions}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7a1c1a] px-4 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] disabled:opacity-60 cursor-pointer shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#e7bd64] px-4 py-2 text-xs font-semibold text-[#0e0904] hover:bg-[#f7e6c4] disabled:opacity-60 cursor-pointer shrink-0"
                 >
                   {loadingGoogleAttractions ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Search className="h-3.5 w-3.5 text-[#e0b860]" />
+                    <Search className="h-3.5 w-3.5 text-[#0e0904]" />
                   )}
                   <span>Find Places</span>
                 </button>
               </form>
 
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="font-semibold text-[#6e5a52] mr-1">
+                <span className="font-semibold text-[#a9a29a] mr-1">
                   Quick Google Maps Picks:
                 </span>
-                {['Temples', 'Viewpoints', 'Museums', 'Nature Parks', 'Local Markets'].map(
-                  (tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => {
-                        setAttractionSearchQuery(tag);
-                        handleSearchGoogleAttractions(tag);
-                      }}
-                      className="rounded-full border border-[#b8924a]/40 bg-[#fbf6ee] px-2.5 py-0.5 font-medium text-[#2a1210] hover:bg-[#efe0cf] hover:text-[#7a1c1a] cursor-pointer"
-                    >
-                      + {tag}
-                    </button>
-                  )
-                )}
+                {[
+                  'Temples',
+                  'Forts & Palaces',
+                  'Waterfalls & Lakes',
+                  'Viewpoints',
+                  'Museums',
+                  'Nature Parks',
+                  'Local Markets',
+                  'Ghats & Heritage Walks',
+                ].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => {
+                      setAttractionSearchQuery(tag);
+                      handleSearchGoogleAttractions(tag);
+                    }}
+                    className="rounded-full border border-[#a56e36]/40 bg-[#1d1712] px-2.5 py-0.5 font-medium text-[#f5f4f7] hover:bg-[#282420] hover:text-[#e7bd64] cursor-pointer"
+                  >
+                    + {tag}
+                  </button>
+                ))}
                 {googleAttractions.length > 0 && (
-                  <span className="ml-auto font-semibold text-[#15803D]">
+                  <span className="ml-auto font-semibold text-[#4ade80]">
                     {googleAttractions.length} Google Maps Places loaded
                   </span>
                 )}
               </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#a56e36]/20 text-[11px]">
+                <span className="font-semibold text-[#a9a29a] mr-1">
+                  Filter Category:
+                </span>
+                {(
+                  [
+                    { id: 'all', label: `All (${attractions.length})` },
+                    { id: 'Heritage', label: 'Heritage & Museums' },
+                    { id: 'Spiritual', label: 'Spiritual & Temples' },
+                    { id: 'Nature', label: 'Nature & Viewpoints' },
+                    { id: 'Market', label: 'Markets & Culture' },
+                    { id: 'Adventure', label: 'Adventure' },
+                  ] as const
+                ).map((catTab) => (
+                  <button
+                    key={catTab.id}
+                    type="button"
+                    onClick={() => {
+                      setAttractionCategoryFilter(catTab.id);
+                      setVisibleAttractionLimit(24);
+                    }}
+                    className={`rounded-full px-2.5 py-0.5 font-semibold cursor-pointer transition-colors ${
+                      attractionCategoryFilter === catTab.id
+                        ? 'bg-[#e7bd64] text-[#0e0904]'
+                        : 'bg-[#1d1712] border border-[#a56e36]/35 text-[#a9a29a] hover:text-[#f7e6c4]'
+                    }`}
+                  >
+                    {catTab.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {loadingGoogleAttractions && visibleAttractions.length === 0 ? (
-              <div className="cream-card rounded-2xl p-10 flex items-center justify-center gap-2 text-sm font-medium text-[#6e5a52]">
-                <Loader2 className="h-4 w-4 animate-spin text-[#7a1c1a]" />
+              <div className="cream-card rounded-2xl p-10 flex items-center justify-center gap-2 text-sm font-medium text-[#a9a29a]">
+                <Loader2 className="h-4 w-4 animate-spin text-[#e7bd64]" />
                 <span>Loading attraction points from Google Maps Places...</span>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {visibleAttractions.map((attr) => {
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {visibleAttractions
+                    .slice(0, visibleAttractionLimit)
+                    .map((attr) => {
                   const checked = plannerDraft.selectedAttractionIds.includes(
                     attr.id
                   );
@@ -1420,33 +1539,33 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                       }}
                       className={`text-left rounded-2xl border p-4 flex items-start justify-between gap-3 transition-all cursor-pointer ${
                         checked
-                          ? 'border-[#7a1c1a] bg-[#efe0cf] ring-2 ring-[#7a1c1a]/20'
-                          : 'border-[#b8924a]/35 bg-[#f7f2e9] hover:border-[#7a1c1a]/60'
+                          ? 'border-[#e7bd64] bg-[#282420] ring-2 ring-[#e7bd64]/20'
+                          : 'border-[#a56e36]/35 bg-[#151210] hover:border-[#e7bd64]/60'
                       }`}
                     >
                       <div className="space-y-1 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <h2 className="font-display text-sm sm:text-base font-bold text-[#2a1210]">
+                          <h2 className="font-display text-sm sm:text-base font-bold text-[#f5f4f7]">
                             {attr.name}{' '}
                             <span
                               className={`text-xs font-semibold ${
-                                isFree ? 'text-[#15803D]' : 'text-[#7a1c1a]'
+                                isFree ? 'text-[#4ade80]' : 'text-[#e7bd64]'
                               }`}
                             >
                               {costInBrackets}
                             </span>
                           </h2>
                         </div>
-                        <p className="text-xs text-[#6e5a52] line-clamp-2">
+                        <p className="text-xs text-[#a9a29a] line-clamp-2">
                           {attr.description}
                         </p>
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#6e5a52]/85 pt-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#f5f4f7]/60 pt-1">
                           <span>
                             {attr.category} · {attr.estimatedHours} hrs ·{' '}
                             {attr.bestTimeOfDay}
                           </span>
                           {attr.dataSource === 'live_api' && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-semibold text-[#15803D]">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#12261a] px-2 py-0.5 text-[10px] font-semibold text-[#4ade80]">
                               <Star className="h-2.5 w-2.5 fill-current" />
                               Google Maps {attr.rating}
                               {attr.userRatingCount
@@ -1460,7 +1579,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                               target="_blank"
                               rel="noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-0.5 text-[#7a1c1a] font-semibold hover:underline"
+                              className="inline-flex items-center gap-0.5 text-[#e7bd64] font-semibold hover:underline"
                             >
                               <span>Map</span>
                               <ExternalLink className="h-2.5 w-2.5" />
@@ -1472,8 +1591,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                       <span
                         className={`flex h-6 w-6 items-center justify-center rounded-full border shrink-0 mt-0.5 ${
                           checked
-                            ? 'bg-[#7a1c1a] border-[#7a1c1a] text-[#e0b860]'
-                            : 'border-[#b8924a]/45 bg-[#fbf6ee] text-transparent'
+                            ? 'bg-[#282420] border-[#e7bd64] text-[#f7e6c4]'
+                            : 'border-[#a56e36]/45 bg-[#1d1712] text-transparent'
                         }`}
                       >
                         <Check className="h-3.5 w-3.5" />
@@ -1481,6 +1600,30 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                     </div>
                   );
                 })}
+                </div>
+                {visibleAttractions.length > visibleAttractionLimit && (
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleAttractionLimit((prev) => prev + 24)
+                      }
+                      className="rounded-xl border border-[#a56e36]/50 bg-[#1d1712] px-4 py-2 text-xs font-semibold text-[#e7bd64] hover:bg-[#282420] cursor-pointer"
+                    >
+                      Show More Places (
+                      {visibleAttractions.length - visibleAttractionLimit} left)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleAttractionLimit(visibleAttractions.length)
+                      }
+                      className="rounded-xl bg-[#282420] border border-[#e7bd64]/45 px-4 py-2 text-xs font-semibold text-[#f7e6c4] hover:bg-[#e7bd64] hover:text-[#0e0904] cursor-pointer"
+                    >
+                      Show All ({visibleAttractions.length}) Attractions
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1488,13 +1631,13 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
               <button
                 type="button"
                 onClick={() => goToStep(1)}
-                className="rounded-xl border border-[#b8924a]/45 bg-[#f7f2e9] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                className="rounded-xl border border-[#a56e36]/45 bg-[#151210] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#e7bd64] hover:bg-[#282420] cursor-pointer"
               >
                 ← Back to Transport
               </button>
 
               <div className="flex items-center gap-4">
-                <span className="text-xs font-medium text-[#6e5a52]">
+                <span className="text-xs font-medium text-[#a9a29a]">
                   {selectedAttractions.length} selected (
                   {attractionFeePerPerson === 0
                     ? 'Free'
@@ -1504,10 +1647,10 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 <button
                   type="button"
                   onClick={() => goToStep(3)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#7a1c1a] px-6 py-3 text-sm font-semibold text-[#f7f2e9] hover:bg-[#5e1412] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#e7bd64] px-6 py-3 text-sm font-semibold text-[#0e0904] hover:bg-[#f7e6c4] transition-colors cursor-pointer"
                 >
                   <span>Next: Suggested Central Hotels</span>
-                  <ArrowRight className="h-4 w-4 text-[#e0b860]" />
+                  <ArrowRight className="h-4 w-4 text-[#0e0904]" />
                 </button>
               </div>
             </div>
@@ -1521,12 +1664,12 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#f5f4f7]">
                   Suggested Hotels Near Your Chosen Attractions
                 </h1>
-                <p className="text-sm text-[#6e5a52] mt-1">
+                <p className="text-sm text-[#a9a29a] mt-1">
                   Google Maps hotels targeting OYO, ranked by connectivity to:{' '}
-                  <strong className="text-[#7a1c1a]">
+                  <strong className="text-[#e7bd64]">
                     {selectedAttractions.map((a) => a.name).join(', ')}
                   </strong>
                 </p>
@@ -1538,8 +1681,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   onClick={() => setHotelScopeFilter('all')}
                   className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                     hotelScopeFilter === 'all'
-                      ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                      : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#2a1210]'
+                      ? 'bg-[#e7bd64] text-[#0e0904]'
+                      : 'bg-[#151210] border border-[#a56e36]/40 text-[#f5f4f7]'
                   }`}
                 >
                   All Hotels ({recommendedHotels.length})
@@ -1549,14 +1692,14 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   onClick={() => setHotelScopeFilter('oyo')}
                   className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                     hotelScopeFilter === 'oyo'
-                      ? 'bg-[#c7483b] text-white'
-                      : 'bg-[#f7f2e9] border border-[#b8924a]/40 text-[#7a1c1a]'
+                      ? 'bg-[#282420] border border-[#e7bd64]/60 text-[#f7e6c4]'
+                      : 'bg-[#151210] border border-[#a56e36]/40 text-[#e7bd64]'
                   }`}
                 >
                   OYO Hotels Target ({oyoHotelsCount})
                 </button>
                 {googleHotelsCount > 0 && (
-                  <span className="rounded-xl bg-[#DCFCE7] border border-[#15803D]/25 px-3 py-1.5 text-[11px] font-semibold text-[#15803D]">
+                  <span className="rounded-xl bg-[#12261a] border border-[#4ade80]/25 px-3 py-1.5 text-[11px] font-semibold text-[#4ade80]">
                     {googleHotelsCount} Google Maps Live
                   </span>
                 )}
@@ -1565,22 +1708,22 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
 
             <form
               onSubmit={handleSearchMoreHotels}
-              className="flex flex-col sm:flex-row gap-2 rounded-2xl border border-[#b8924a]/35 bg-[#f7f2e9] p-3"
+              className="flex flex-col sm:flex-row gap-2 rounded-2xl border border-[#a56e36]/35 bg-[#151210] p-3"
             >
               <div className="relative flex-1">
-                <Search className="h-4 w-4 text-[#a8823c] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="h-4 w-4 text-[#e7bd64] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={hotelSearchQuery}
                   onChange={(e) => setHotelSearchQuery(e.target.value)}
                   placeholder={`Search more OYO or real hotels near an area in ${destination.name} (e.g. Railway Station, Gomti Nagar)...`}
-                  className="stone-panel w-full rounded-xl pl-9 pr-3 py-2 text-xs font-medium text-[#2a1210] focus:border-[#7a1c1a] focus:outline-none"
+                  className="stone-panel w-full rounded-xl pl-9 pr-3 py-2 text-xs font-medium text-[#f5f4f7] focus:border-[#e7bd64] focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={searchingMoreHotels || !hotelSearchQuery.trim()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7a1c1a] px-4 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#e7bd64] px-4 py-2 text-xs font-semibold text-[#0e0904] hover:bg-[#f7e6c4] disabled:opacity-50 cursor-pointer"
               >
                 {searchingMoreHotels ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1592,18 +1735,18 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
             </form>
 
             {!hotelProvider.isConfigured() || liveSupplierOffers.length === 0 ? (
-              <div className="rounded-xl border border-[#b8924a]/40 bg-[#fbf6ee] px-3.5 py-2.5 text-xs text-[#6e5a52]">
-                <strong className="text-[#7a1c1a]">ESTIMATED Budget Mode:</strong>{' '}
+              <div className="rounded-xl border border-[#a56e36]/40 bg-[#1d1712] px-3.5 py-2.5 text-xs text-[#a9a29a]">
+                <strong className="text-[#e7bd64]">ESTIMATED Budget Mode:</strong>{' '}
                 Showing Google Maps verified properties with Travking estimated budgets (
-                <span className="font-semibold text-[#2a1210]">oyorooms.com</span>{' '}
+                <span className="font-semibold text-[#f5f4f7]">oyorooms.com</span>{' '}
                 blocks direct price scraping via Akamai, and no approved live hotel supplier API key is configured yet). Add{' '}
-                <code className="rounded bg-[#efe0cf] px-1 py-0.5 text-[11px] font-mono text-[#7a1c1a]">
+                <code className="rounded bg-[#282420] px-1 py-0.5 text-[11px] font-mono text-[#e7bd64]">
                   SERPAPI_API_KEY
                 </code>{' '}
-                for automatic <strong className="text-[#15803D]">LIVE</strong> supplier offers or click <strong className="text-[#2a1210]">Sync Cost to Budget</strong> after opening OYO.
+                for automatic <strong className="text-[#4ade80]">LIVE</strong> supplier offers or click <strong className="text-[#f5f4f7]">Sync Cost to Budget</strong> after opening OYO.
               </div>
             ) : (
-              <div className="rounded-xl border border-[#15803D]/30 bg-[#DCFCE7]/50 px-3.5 py-2.5 text-xs text-[#15803D]">
+              <div className="rounded-xl border border-[#4ade80]/30 bg-[#12261a]/50 px-3.5 py-2.5 text-xs text-[#4ade80]">
                 <strong>LIVE Supplier Offers Connected:</strong> Matched{' '}
                 {liveSupplierOffers.length} live check-in ({plannerDraft.startDate}) offers from{' '}
                 {liveSupplierOffers[0]?.provider}.
@@ -1619,8 +1762,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                     <div
                       className={`rounded-2xl border p-4 sm:p-5 flex flex-col md:flex-row gap-4 transition-all ${
                         isSelected
-                          ? 'border-[#7a1c1a] bg-[#efe0cf] ring-2 ring-[#7a1c1a]/20'
-                          : 'border-[#b8924a]/35 bg-[#f7f2e9] hover:border-[#7a1c1a]/60'
+                          ? 'border-[#e7bd64] bg-[#282420] ring-2 ring-[#e7bd64]/20'
+                          : 'border-[#a56e36]/35 bg-[#151210] hover:border-[#e7bd64]/60'
                       }`}
                     >
                       <img
@@ -1632,7 +1775,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                             e.currentTarget.src = '/images/hotel-urban.jpg';
                           }
                         }}
-                        className="h-44 md:h-auto md:w-56 rounded-xl object-cover shrink-0 bg-[#f3e3d6]"
+                        className="h-44 md:h-auto md:w-56 rounded-xl object-cover shrink-0 bg-[#0e0904]"
                       />
 
                       <div className="flex-1 flex flex-col justify-between space-y-3">
@@ -1640,38 +1783,38 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
                               {item.hotel.isOyoTarget && (
-                                <span className="rounded-full bg-[#c7483b] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                                <span className="rounded-full bg-[#282420] border border-[#e7bd64]/60 px-2.5 py-0.5 text-[11px] font-bold text-[#f7e6c4]">
                                   OYO Target · Google Maps
                                 </span>
                               )}
                               {!item.hotel.isOyoTarget &&
                                 item.hotel.dataSource === 'live_api' && (
-                                  <span className="rounded-full bg-[#efe0cf] border border-[#b8924a]/45 px-2.5 py-0.5 text-[11px] font-semibold text-[#7a1c1a]">
+                                  <span className="rounded-full bg-[#282420] border border-[#a56e36]/45 px-2.5 py-0.5 text-[11px] font-semibold text-[#e7bd64]">
                                     Google Maps Hotel
                                   </span>
                                 )}
                               {idx === 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#7a1c1a] px-2.5 py-0.5 text-[11px] font-semibold text-[#e0b860]">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#282420] border border-[#e7bd64]/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#f7e6c4]">
                                   <BadgeCheck className="h-3.5 w-3.5" />
                                   Best Connectivity
                                 </span>
                               )}
-                              <span className="rounded-full bg-[#DCFCE7] border border-[#15803D]/25 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
+                              <span className="rounded-full bg-[#12261a] border border-[#4ade80]/25 px-2.5 py-0.5 text-[11px] font-semibold text-[#4ade80]">
                                 {item.connectivityRating} · {item.avgDistanceKm}{' '}
                                 km avg
                               </span>
                             </div>
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2a1210]">
-                              <Star className="h-3.5 w-3.5 fill-current text-[#a8823c]" />
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#f5f4f7]">
+                              <Star className="h-3.5 w-3.5 fill-current text-[#e7bd64]" />
                               {item.hotel.guestScore}/5 ({item.hotel.reviewCount})
                             </span>
                           </div>
 
                           <div>
-                            <h2 className="font-display text-lg font-bold text-[#2a1210]">
+                            <h2 className="font-display text-lg font-bold text-[#f5f4f7]">
                               {item.hotel.name}
                             </h2>
-                            <p className="text-xs text-[#6e5a52]">
+                            <p className="text-xs text-[#a9a29a]">
                               {item.hotel.neighbourhood} ·{' '}
                               {item.hotel.connectivityNote}
                             </p>
@@ -1682,11 +1825,11 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                             {item.perAttractionDistances.map((d) => (
                               <span
                                 key={d.attractionId}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#fbf6ee] border border-[#b8924a]/35 px-2.5 py-1 text-[11px] text-[#2a1210]"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#1d1712] border border-[#a56e36]/35 px-2.5 py-1 text-[11px] text-[#f5f4f7]"
                               >
-                                <Navigation className="h-3 w-3 text-[#c7483b]" />
+                                <Navigation className="h-3 w-3 text-[#e7bd64]" />
                                 <span>{d.name}:</span>
-                                <strong className="text-[#7a1c1a]">
+                                <strong className="text-[#e7bd64]">
                                   {d.distanceKm} km
                                 </strong>
                               </span>
@@ -1694,20 +1837,20 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#b8924a]/25">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#a56e36]/25">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-display text-xl font-bold text-[#2a1210]">
+                              <span className="font-display text-xl font-bold text-[#f5f4f7]">
                                 {formatINR(item.hotel.pricePerNightINR)}
                               </span>
-                              <span className="text-xs text-[#6e5a52]">
+                              <span className="text-xs text-[#a9a29a]">
                                 / night ({item.hotel.propertyType})
                               </span>
                               <span
                                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                                   item.hotel.priceType === 'LIVE'
-                                    ? 'bg-[#DCFCE7] text-[#15803D] border border-[#15803D]/30'
-                                    : 'bg-[#efe0cf] text-[#7a1c1a] border border-[#b8924a]/40'
+                                    ? 'bg-[#12261a] text-[#4ade80] border border-[#4ade80]/30'
+                                    : 'bg-[#282420] text-[#e7bd64] border border-[#a56e36]/40'
                                 }`}
                               >
                                 {item.hotel.priceType === 'LIVE'
@@ -1716,7 +1859,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                               </span>
                             </div>
                             {item.hotel.priceRangeLabel && (
-                              <div className="text-[11px] font-medium text-[#6e5a52] mt-0.5">
+                              <div className="text-[11px] font-medium text-[#a9a29a] mt-0.5">
                                 {item.hotel.priceRangeLabel}
                               </div>
                             )}
@@ -1733,8 +1876,8 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                             }}
                             className={`rounded-xl px-5 py-2 text-xs font-semibold cursor-pointer transition-colors ${
                               isSelected
-                                ? 'bg-[#7a1c1a] text-[#f7f2e9]'
-                                : 'bg-[#fbf6ee] text-[#7a1c1a] border border-[#b8924a]/45 hover:bg-[#7a1c1a] hover:text-[#f7f2e9]'
+                                ? 'bg-[#e7bd64] text-[#0e0904]'
+                                : 'bg-[#1d1712] text-[#e7bd64] border border-[#a56e36]/45 hover:bg-[#e7bd64] hover:text-[#0e0904]'
                             }`}
                           >
                             {isSelected ? 'Selected ✓' : 'Select Hotel'}
@@ -1765,7 +1908,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                   <button
                     type="button"
                     onClick={() => setVisibleHotelLimit((prev) => prev + 12)}
-                    className="rounded-xl border border-[#b8924a]/50 bg-[#f7f2e9] px-5 py-2.5 text-xs font-bold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                    className="rounded-xl border border-[#a56e36]/50 bg-[#151210] px-5 py-2.5 text-xs font-bold text-[#e7bd64] hover:bg-[#282420] cursor-pointer"
                   >
                     Show More Real Hotels ({visibleRecommendedHotels.length - visibleHotelLimit} remaining)
                   </button>
@@ -1775,19 +1918,19 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
 
             {osmHotelsScored.length > 0 && (
               <div className="cream-card rounded-2xl p-4 space-y-2.5">
-                <div className="text-xs font-semibold text-[#6e5a52]">
+                <div className="text-xs font-semibold text-[#a9a29a]">
                   More nearby stays on OpenStreetMap around your spots:
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {osmHotelsScored.slice(0, 4).map((oh) => (
                     <div
                       key={oh.id}
-                      className="rounded-xl bg-[#fbf6ee] border border-[#b8924a]/35 px-3 py-2 flex items-center justify-between text-xs"
+                      className="rounded-xl bg-[#1d1712] border border-[#a56e36]/35 px-3 py-2 flex items-center justify-between text-xs"
                     >
-                      <span className="font-medium text-[#2a1210] truncate">
+                      <span className="font-medium text-[#f5f4f7] truncate">
                         {oh.name} ({oh.streetOrArea})
                       </span>
-                      <span className="text-[#15803D] font-semibold shrink-0 ml-2">
+                      <span className="text-[#4ade80] font-semibold shrink-0 ml-2">
                         {oh.distanceFromCenterKm} km avg
                       </span>
                     </div>
@@ -1800,7 +1943,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
               <button
                 type="button"
                 onClick={() => goToStep(2)}
-                className="rounded-xl border border-[#b8924a]/45 bg-[#f7f2e9] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                className="rounded-xl border border-[#a56e36]/45 bg-[#151210] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#e7bd64] hover:bg-[#282420] cursor-pointer"
               >
                 ← Back to Attractions
               </button>
@@ -1808,10 +1951,10 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
               <button
                 type="button"
                 onClick={() => goToStep(4)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#7a1c1a] px-6 py-3 text-sm font-semibold text-[#f7f2e9] hover:bg-[#5e1412] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#e7bd64] px-6 py-3 text-sm font-semibold text-[#0e0904] hover:bg-[#f7e6c4] transition-colors cursor-pointer"
               >
                 <span>Next: View Complete Trip Guide</span>
-                <ArrowRight className="h-4 w-4 text-[#e0b860]" />
+                <ArrowRight className="h-4 w-4 text-[#0e0904]" />
               </button>
             </div>
           </div>
@@ -1824,18 +1967,18 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#2a1210]">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#f5f4f7]">
                   {plannerDraft.fromCity} → {destination.name} ({totalDays}-Day
                   Trip Guide)
                 </h1>
-                <p className="text-xs sm:text-sm text-[#6e5a52] mt-1 flex flex-wrap items-center gap-3">
+                <p className="text-xs sm:text-sm text-[#a9a29a] mt-1 flex flex-wrap items-center gap-3">
                   <span>
                     {plannerDraft.startDate} to {plannerDraft.endDate} ·{' '}
                     {plannerDraft.travellers} Travellers
                   </span>
                   {weatherDays.length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-[#7a1c1a] font-semibold">
-                      <CloudSun className="h-4 w-4 text-[#c7483b]" />
+                    <span className="inline-flex items-center gap-1 text-[#e7bd64] font-semibold">
+                      <CloudSun className="h-4 w-4 text-[#e7bd64]" />
                       {weatherDays[0].minC}°–{weatherDays[0].maxC}°C
                     </span>
                   )}
@@ -1846,7 +1989,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 <button
                   type="button"
                   onClick={handleSavePlan}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#b8924a]/45 bg-[#f7f2e9] px-3.5 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#a56e36]/45 bg-[#151210] px-3.5 py-2 text-xs font-semibold text-[#e7bd64] hover:bg-[#282420] cursor-pointer"
                 >
                   <BookmarkCheck className="h-3.5 w-3.5" />
                   <span>Save</span>
@@ -1854,7 +1997,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#b8924a]/45 bg-[#f7f2e9] px-3.5 py-2 text-xs font-semibold text-[#7a1c1a] hover:bg-[#efe0cf] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#a56e36]/45 bg-[#151210] px-3.5 py-2 text-xs font-semibold text-[#e7bd64] hover:bg-[#282420] cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   <span>Print</span>
@@ -1866,61 +2009,61 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                       .getElementById('confirm-ticket-panel')
                       ?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#7a1c1a] px-4 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#e7bd64] px-4 py-2 text-xs font-semibold text-[#0e0904] hover:bg-[#f7e6c4] cursor-pointer"
                 >
                   <span>Confirm Ticket &amp; Bills: {formatINR(totalEstimatedBudget)}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-[#e0b860]" />
+                  <ArrowRight className="h-3.5 w-3.5 text-[#0e0904]" />
                 </button>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="cream-card rounded-2xl p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold text-[#6e5a52]">
-                  <span className="inline-flex items-center gap-1.5 text-[#7a1c1a]">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#a9a29a]">
+                  <span className="inline-flex items-center gap-1.5 text-[#e7bd64]">
                     {plannerDraft.preferredTransportMode === 'train' ? (
-                      <TrainFront className="h-4 w-4 text-[#c7483b]" />
+                      <TrainFront className="h-4 w-4 text-[#e7bd64]" />
                     ) : (
-                      <Bus className="h-4 w-4 text-[#c7483b]" />
+                      <Bus className="h-4 w-4 text-[#e7bd64]" />
                     )}
                     YOUR TRANSPORT
                   </span>
                   <button
                     type="button"
                     onClick={() => goToStep(1)}
-                    className="text-[#c7483b] hover:underline cursor-pointer"
+                    className="text-[#e7bd64] hover:underline cursor-pointer"
                   >
                     Change
                   </button>
                 </div>
-                <div className="font-display text-base font-bold text-[#2a1210]">
+                <div className="font-display text-base font-bold text-[#f5f4f7]">
                   Onward ({selectedTransport?.mode.toUpperCase()}):{' '}
                   {selectedTransport?.operatorName}{' '}
                   {selectedTransport?.mode === 'train' && (
-                    <span className="text-xs font-semibold text-[#7a1c1a]">
+                    <span className="text-xs font-semibold text-[#e7bd64]">
                       (#{selectedTransport.serviceCode} · {selectedTransport.travelClass})
                     </span>
                   )}
                 </div>
-                <div className="text-xs text-[#6e5a52]">
+                <div className="text-xs text-[#a9a29a]">
                   {plannerDraft.startDate} · {selectedTransport?.departureTime} →{' '}
                   {selectedTransport?.arrivalTime} (
                   {selectedTransport?.durationLabel}) ·{' '}
                   {formatINR(selectedTransport?.fareINR || 0)}/person
                 </div>
                 {includeReturnTransport && selectedReturnTransport && (
-                  <div className="pt-2 border-t border-[#b8924a]/25 space-y-0.5">
-                    <div className="font-display text-sm font-bold text-[#2a1210]">
+                  <div className="pt-2 border-t border-[#a56e36]/25 space-y-0.5">
+                    <div className="font-display text-sm font-bold text-[#f5f4f7]">
                       Return ({selectedReturnTransport.mode.toUpperCase()}):{' '}
                       {selectedReturnTransport.operatorName}{' '}
                       {selectedReturnTransport.mode === 'train' && (
-                        <span className="text-xs font-semibold text-[#7a1c1a]">
+                        <span className="text-xs font-semibold text-[#e7bd64]">
                           (#{selectedReturnTransport.serviceCode} ·{' '}
                           {selectedReturnTransport.travelClass})
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-[#6e5a52]">
+                    <div className="text-xs text-[#a9a29a]">
                       {plannerDraft.endDate} · {selectedReturnTransport.departureTime} →{' '}
                       {selectedReturnTransport.arrivalTime} (
                       {selectedReturnTransport.durationLabel}) ·{' '}
@@ -1961,36 +2104,36 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                           `Copied #${handoff.trainNumber} · ${handoff.coachCode} · ${handoff.journeyDateIrctc} for IRCTC`
                         );
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#7a1c1a] px-3 py-1.5 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] mt-1"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#e7bd64] px-3 py-1.5 text-xs font-semibold text-[#0e0904] hover:bg-[#f7e6c4] mt-1"
                     >
                       <span>
                         Make Confirmation on IRCTC ({handoff.coachCode} ·{' '}
                         {handoff.journeyDateIrctc})
                       </span>
-                      <ExternalLink className="h-3 w-3 text-[#e0b860]" />
+                      <ExternalLink className="h-3 w-3 text-[#0e0904]" />
                     </a>
                   );
                 })()}
               </div>
 
               <div className="cream-card rounded-2xl p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs font-semibold text-[#6e5a52]">
-                  <span className="inline-flex items-center gap-1.5 text-[#7a1c1a]">
-                    <HotelIcon className="h-4 w-4 text-[#c7483b]" />
+                <div className="flex items-center justify-between text-xs font-semibold text-[#a9a29a]">
+                  <span className="inline-flex items-center gap-1.5 text-[#e7bd64]">
+                    <HotelIcon className="h-4 w-4 text-[#e7bd64]" />
                     SELECTED CENTRAL HOTEL
                   </span>
                   <button
                     type="button"
                     onClick={() => goToStep(3)}
-                    className="text-[#c7483b] hover:underline cursor-pointer"
+                    className="text-[#e7bd64] hover:underline cursor-pointer"
                   >
                     Change Hotel ({selectedHotelScore?.avgDistanceKm} km avg)
                   </button>
                 </div>
-                <div className="font-display text-base font-bold text-[#2a1210]">
+                <div className="font-display text-base font-bold text-[#f5f4f7]">
                   {selectedHotelScore?.hotel.name}
                 </div>
-                <div className="text-xs text-[#6e5a52]">
+                <div className="text-xs text-[#a9a29a]">
                   {selectedHotelScore?.hotel.connectivityNote} ·{' '}
                   {formatINR(selectedHotelScore?.hotel.pricePerNightINR || 0)}
                   /night
@@ -2008,7 +2151,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                     }
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#c7483b] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#a6372b] mt-1"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-linear-to-r from-[#f4d898] to-[#c8913f] px-3 py-1.5 text-xs font-bold text-[#0e0904] hover:brightness-105 mt-1"
                   >
                     <span>Redirect to OYO Official</span>
                     <ExternalLink className="h-3 w-3" />
@@ -2019,13 +2162,13 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
 
             <div className="cream-card rounded-2xl p-5 space-y-5">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold text-[#2a1210]">
+                <h2 className="font-display text-lg font-bold text-[#f5f4f7]">
                   Your Day-Wise Itinerary
                 </h2>
                 <button
                   type="button"
                   onClick={() => goToStep(2)}
-                  className="text-xs font-semibold text-[#c7483b] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#e7bd64] hover:underline cursor-pointer"
                 >
                   Edit Attractions
                 </button>
@@ -2039,11 +2182,11 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                     );
                     return (
                       <div key={dayNum} className="space-y-2">
-                        <h3 className="font-display text-sm font-bold text-[#7a1c1a] border-b border-[#b8924a]/30 pb-1">
+                        <h3 className="font-display text-sm font-bold text-[#e7bd64] border-b border-[#a56e36]/30 pb-1">
                           Day {dayNum}
                         </h3>
                         {dayItems.length === 0 ? (
-                          <p className="text-xs text-[#6e5a52] py-1">
+                          <p className="text-xs text-[#a9a29a] py-1">
                             Free time — add a place below if you like.
                           </p>
                         ) : (
@@ -2051,22 +2194,22 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                             {dayItems.map((item) => (
                               <div
                                 key={item.id}
-                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-[#fbf6ee] border border-[#b8924a]/30 px-3.5 py-2.5"
+                                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-[#1d1712] border border-[#a56e36]/30 px-3.5 py-2.5"
                               >
                                 <div>
                                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                                    <span className="font-semibold text-[#c7483b]">
+                                    <span className="font-semibold text-[#e7bd64]">
                                       {item.slot}
                                     </span>
-                                    <span className="font-semibold text-[#2a1210]">
+                                    <span className="font-semibold text-[#f5f4f7]">
                                       {item.title}
                                     </span>
                                     {item.itemType === 'attraction' && (
                                       <span
                                         className={
                                           item.estimatedCostINR === 0
-                                            ? 'font-semibold text-[#15803D]'
-                                            : 'font-semibold text-[#7a1c1a]'
+                                            ? 'font-semibold text-[#4ade80]'
+                                            : 'font-semibold text-[#e7bd64]'
                                         }
                                       >
                                         {item.estimatedCostINR === 0
@@ -2077,7 +2220,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                                       </span>
                                     )}
                                   </div>
-                                  <p className="text-xs text-[#6e5a52] mt-0.5">
+                                  <p className="text-xs text-[#a9a29a] mt-0.5">
                                     {item.durationLabel} · {item.notes}
                                   </p>
                                 </div>
@@ -2091,7 +2234,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                                         Number(e.target.value)
                                       )
                                     }
-                                    className="rounded-lg bg-[#f7f2e9] border border-[#b8924a]/45 px-2 py-1 text-[11px] font-semibold text-[#2a1210]"
+                                    className="rounded-lg bg-[#151210] border border-[#a56e36]/45 px-2 py-1 text-[11px] font-semibold text-[#f5f4f7]"
                                   >
                                     {Array.from(
                                       { length: totalDays },
@@ -2108,7 +2251,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                                       handleRemoveItineraryItem(item.id)
                                     }
                                     aria-label={`Remove ${item.title}`}
-                                    className="rounded-lg p-1 text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                    className="rounded-lg p-1 text-rose-300 hover:bg-rose-950/40 cursor-pointer"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -2125,7 +2268,7 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
 
               <form
                 onSubmit={handleAddCustomStop}
-                className="flex flex-wrap gap-2 pt-3 border-t border-[#b8924a]/30"
+                className="flex flex-wrap gap-2 pt-3 border-t border-[#a56e36]/30"
               >
                 <select
                   value={customStopDay}
@@ -2170,72 +2313,245 @@ export const BuildYourOwnTrip: React.FC<BuildYourOwnTripProps> = ({
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#7a1c1a] px-3.5 py-2 text-xs font-semibold text-[#f7f2e9] hover:bg-[#5e1412] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl bg-[#e7bd64] px-3.5 py-2 text-xs font-semibold text-[#0e0904] hover:bg-[#f7e6c4] cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5 text-[#e0b860]" />
+                  <Plus className="h-3.5 w-3.5 text-[#0e0904]" />
                   <span>Add Stop</span>
                 </button>
               </form>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="cream-card rounded-2xl p-4 space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#7a1c1a]">
-                  <Utensils className="h-4 w-4 text-[#c7483b]" />
-                  <span>Nearby Restaurants</span>
+              {/* Budget Meals & Nearby Eateries (Google Maps Reviews) */}
+              <div className="cream-card rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#e7bd64]">
+                    <Utensils className="h-4 w-4 text-[#e7bd64]" />
+                    <span>
+                      Budget Meals &amp; Eateries (1 Pax · Lunch+Dinner ≤₹500)
+                    </span>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      budgetIntel?.source === 'google_reviews'
+                        ? 'bg-[#12261a] border border-[#22c55e]/30 text-[#4ade80]'
+                        : 'bg-[#282420] border border-[#a56e36]/40 text-[#e7bd64]'
+                    }`}
+                  >
+                    {budgetIntel?.source === 'google_reviews'
+                      ? 'Google Maps Reviews'
+                      : 'City Baseline'}
+                  </span>
                 </div>
-                <ul className="space-y-1.5 text-xs text-[#6e5a52]">
-                  {recommendedRestaurants.length > 0 ? (
+
+                {/* Explicit Breakfast / Lunch / Dinner Per-Person Breakdown */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="stone-panel rounded-xl p-2">
+                    <div className="text-[10px] text-[#a9a29a] font-semibold">
+                      Breakfast / pax
+                    </div>
+                    <div className="font-display text-sm font-bold text-[#f5f4f7]">
+                      {formatINR(dailyBreakfastPerPaxINR)}
+                    </div>
+                  </div>
+                  <div className="stone-panel rounded-xl p-2">
+                    <div className="text-[10px] text-[#a9a29a] font-semibold">
+                      Lunch / pax
+                    </div>
+                    <div className="font-display text-sm font-bold text-[#f5f4f7]">
+                      {formatINR(dailyLunchPerPaxINR)}
+                    </div>
+                  </div>
+                  <div className="stone-panel rounded-xl p-2">
+                    <div className="text-[10px] text-[#a9a29a] font-semibold">
+                      Dinner / pax
+                    </div>
+                    <div className="font-display text-sm font-bold text-[#f5f4f7]">
+                      {formatINR(dailyDinnerPerPaxINR)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[#12261a] border border-[#22c55e]/30 px-3 py-2 text-[11px] text-[#4ade80] flex items-center justify-between gap-2">
+                  <span>1 Person Lunch + Dinner Daily Total:</span>
+                  <strong>
+                    {formatINR(dailyLunchPlusDinnerPerPaxINR)} / day (Max ₹500 cap)
+                  </strong>
+                </div>
+
+                <ul className="space-y-1.5 text-xs text-[#a9a29a]">
+                  {budgetIntel && budgetIntel.budgetEateries.length > 0 ? (
+                    budgetIntel.budgetEateries.slice(0, 4).map((eat) => (
+                      <li
+                        key={eat.id}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span className="truncate">
+                          <strong className="text-[#f5f4f7]">{eat.name}</strong>{' '}
+                          · {eat.priceLabel}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                          {eat.rating && (
+                            <span className="text-[#4ade80] font-semibold">
+                              ★ {eat.rating}
+                            </span>
+                          )}
+                          {eat.googleMapsUri && (
+                            <a
+                              href={eat.googleMapsUri}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[#e7bd64] hover:underline"
+                            >
+                              Map
+                            </a>
+                          )}
+                        </span>
+                      </li>
+                    ))
+                  ) : recommendedRestaurants.length > 0 ? (
                     recommendedRestaurants.slice(0, 3).map((r) => (
                       <li
                         key={r.restaurant.id}
                         className="flex justify-between gap-2"
                       >
                         <span>
-                          <strong className="text-[#2a1210]">
+                          <strong className="text-[#f5f4f7]">
                             {r.restaurant.name}
                           </strong>{' '}
                           ({r.restaurant.signatureDish})
                         </span>
-                        <span className="shrink-0 font-semibold text-[#15803D]">
+                        <span className="shrink-0 font-semibold text-[#4ade80]">
                           {r.nearestDistanceKm} km
                         </span>
                       </li>
                     ))
                   ) : (
                     <li>
-                      Explore popular local kitchens around{' '}
-                      <strong className="text-[#2a1210]">
+                      Explore budget thali kitchens around{' '}
+                      <strong className="text-[#f5f4f7]">
                         {selectedHotelScore?.hotel.neighbourhood ||
                           destination.name}
-                      </strong>{' '}
-                      near your chosen attractions.
+                      </strong>
+                      .
                     </li>
                   )}
                 </ul>
               </div>
 
-              <div className="cream-card rounded-2xl p-4 space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#7a1c1a]">
-                  <Compass className="h-4 w-4 text-[#c7483b]" />
-                  <span>Local Getting Around</span>
-                </div>
-                {selectedLocalTransport && (
-                  <div className="text-xs text-[#6e5a52] space-y-1">
-                    <div className="font-semibold text-[#2a1210]">
-                      {selectedLocalTransport.mode} (~
-                      {formatINR(selectedLocalTransport.estimatedDailyCostINR)}
-                      /day)
-                    </div>
-                    <p>{selectedLocalTransport.bookingTip}</p>
+              {/* Interactive Local City Bus & Auto Selector */}
+              <div className="cream-card rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#e7bd64]">
+                    <Bus className="h-4 w-4 text-[#e7bd64]" />
+                    <span>Local Transit (City Bus &amp; Auto · Click to Switch)</span>
                   </div>
-                )}
-                <div className="flex items-center gap-1 text-[11px] text-[#6e5a52] pt-1">
-                  <MapPin className="h-3 w-3 text-[#c7483b]" />
+                </div>
+
+                <div className="space-y-2">
+                  {localTransports.slice(0, 4).map((lt) => {
+                    const isPicked = selectedLocalTransport?.id === lt.id;
+                    return (
+                      <button
+                        key={lt.id}
+                        type="button"
+                        onClick={() =>
+                          updatePlannerDraft({
+                            selectedLocalTransportId: lt.id,
+                            customItinerary: null,
+                          })
+                        }
+                        className={`w-full text-left rounded-xl border p-2.5 transition-all cursor-pointer ${
+                          isPicked
+                            ? 'border-[#e7bd64] bg-[#282420]'
+                            : 'border-[#a56e36]/35 bg-[#1d1712] hover:border-[#e7bd64]/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-[#f5f4f7]">
+                            {lt.mode}
+                          </span>
+                          <span className="font-bold text-[#f7e6c4] shrink-0">
+                            {formatINR(lt.estimatedDailyCostINR)}/day
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#a9a29a] mt-0.5 line-clamp-2">
+                          {lt.bookingTip}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-1 text-[11px] text-[#a9a29a] pt-0.5">
+                  <MapPin className="h-3 w-3 text-[#e7bd64]" />
                   <span>Arrival Hub: {destination.hubStationOrStand}</span>
                 </div>
               </div>
             </div>
+
+            {/* Real Google Maps Review Snippets Panel */}
+            {budgetIntel && budgetIntel.snippets.length > 0 && (
+              <div className="cream-card rounded-2xl p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#e7bd64]">
+                    <BadgeCheck className="h-4 w-4 text-[#4ade80]" />
+                    <span>
+                      Google Maps Reviews Used for {destination.name} City Bus, Auto &amp; Meal Rates
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-[#a9a29a]">
+                    {budgetIntel.diningSummary}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {budgetIntel.snippets.slice(0, 4).map((snip, i) => (
+                    <div
+                      key={`${snip.placeName}-${i}`}
+                      className="stone-panel rounded-xl p-3 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#f5f4f7] truncate">
+                          {snip.placeName}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                          <span className="rounded-full bg-[#282420] border border-[#a56e36]/40 px-2 py-0.5 text-[10px] font-semibold uppercase text-[#e7bd64]">
+                            {snip.category}
+                          </span>
+                          {snip.extractedInrAmounts.length > 0 && (
+                            <span className="rounded-full bg-[#12261a] px-2 py-0.5 text-[10px] font-semibold text-[#4ade80]">
+                              {snip.extractedInrAmounts
+                                .slice(0, 2)
+                                .map((a) => `₹${a}`)
+                                .join(', ')}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#a9a29a] leading-relaxed">
+                        “{snip.text}”
+                      </p>
+                      <div className="flex items-center justify-between text-[10px] text-[#f5f4f7]/55">
+                        <span>
+                          {snip.authorName || 'Google Maps Reviewer'}
+                          {snip.relativeTime ? ` · ${snip.relativeTime}` : ''}
+                        </span>
+                        {snip.googleMapsUri && (
+                          <a
+                            href={snip.googleMapsUri}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#e7bd64] hover:underline"
+                          >
+                            View on Maps
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <FinalTicketAndBillsSection
               fromCity={plannerDraft.fromCity}

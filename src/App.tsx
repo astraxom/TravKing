@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import {
   BrowserRouter,
+  Navigate,
   Route,
   Routes,
   useLocation,
@@ -39,7 +40,7 @@ const ToastBanner: React.FC = () => {
   return (
     <div
       role="status"
-      className="fixed bottom-5 right-5 z-50 rounded-2xl bg-[#140b09] text-[#f7f2e9] px-4 py-3 text-xs sm:text-sm font-medium shadow-lg border border-[#e0b860]/50"
+      className="fixed bottom-5 right-5 z-50 rounded-2xl bg-[#0e0904] text-[#f5f4f7] px-4 py-3 text-xs sm:text-sm font-medium shadow-lg border border-[#f7e6c4]/50"
     >
       {toastMessage}
     </div>
@@ -51,7 +52,7 @@ export const App: React.FC = () => {
     <TravkingProvider>
       <BrowserRouter>
         <ScrollToTop />
-        <div className="min-h-screen flex flex-col bg-[#f3e3d6] text-[#2a1210]">
+        <div className="min-h-screen flex flex-col bg-[#0e0904] text-[#f5f4f7]">
           <Navbar />
           <div className="flex-1">
             <Routes>
@@ -85,7 +86,7 @@ export const App: React.FC = () => {
               <Route path="/hotels/:id" element={<HotelDetailPage />} />
               <Route
                 path="/flights"
-                element={<TransportSearchPage mode="flight" />}
+                element={<Navigate to="/trip-planner/step-1" replace />}
               />
               <Route
                 path="/trains"
